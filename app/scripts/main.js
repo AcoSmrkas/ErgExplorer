@@ -1276,14 +1276,69 @@ function formatBoxRegisters(registers) {
 			type = type || constant.type.toString();
 			value = formatRegisterValue(constant.data, constant.type, true);
 		} catch (e) {
-			//SBox, SAvlTree and non-ProveDlog SigmaProps: as the explorer rendered them, or raw hex
-			value = '<span class="box-hex">' + escapeHtmlString(register.renderedValue || serialized || '') + '</span>';
+			const avlTree = decodeRegisterAvlTree(serialized);
+
+			if (avlTree) {
+				type = type || 'SAvlTree';
+				value = avlTree;
+			} else {
+				//SBox and non-ProveDlog SigmaProps: as the explorer rendered them, or raw hex. The rendered
+				//value is only trusted as a string, some sources hand back an object for types they can't render
+				const rendered = typeof register.renderedValue == 'string' ? register.renderedValue : '';
+				value = '<span class="box-hex">' + escapeHtmlString(rendered || (typeof serialized == 'string' ? serialized : '')) + '</span>';
+			}
 		}
 
 		html += '<span' + (type ? ' title="' + escapeHtmlString(type) + '"' : '') + '>' + escapeHtmlString(key) + '</span><span>' + value + '</span>';
 	}
 
 	return html + '</div>';
+}
+
+//SAvlTree (type 0x64), which fleet can't parse: a 33-byte digest (root hash + tree height), the
+//allowed-operations flags, the key length and an optional fixed value length
+function decodeRegisterAvlTree(serialized) {
+	if (typeof serialized != 'string' || !/^64[0-9a-f]+$/i.test(serialized) || serialized.length < 2 + 66 + 4) {
+		return null;
+	}
+
+	const bytes = hexToBytes(serialized.slice(2));
+	let pos = 33;
+
+	const readVlq = () => {
+		let result = 0, shift = 0, b;
+
+		do {
+			if (pos >= bytes.length || shift > 28) {
+				throw new Error('bad vlq');
+			}
+
+			b = bytes[pos++];
+			result |= (b & 0x7f) << shift;
+			shift += 7;
+		} while (b & 0x80);
+
+		return result;
+	};
+
+	try {
+		const digest = bytesToHex(bytes.slice(0, 33));
+		const flags = bytes[pos++];
+		const keyLength = readVlq();
+		const valueLength = bytes[pos++] == 1 ? readVlq() : null;
+
+		if (pos != bytes.length) {
+			return null;
+		}
+
+		const ops = ['insert', 'update', 'remove'].filter((op, i) => flags & (1 << i));
+
+		return 'AVL tree <span class="box-hex">' + digest + '</span>'
+			+ ' <span class="text-light">(' + (ops.length ? ops.join(', ') : 'read-only')
+			+ ', key ' + keyLength + ' B' + (valueLength != null ? ', value ' + valueLength + ' B' : '') + ')</span>';
+	} catch (e) {
+		return null;
+	}
 }
 
 //An SLong in this range is read as a millisecond timestamp: from mainnet launch to ten years ahead
