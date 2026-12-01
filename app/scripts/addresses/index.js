@@ -415,6 +415,8 @@ function setAddressSectionTabAvailable(section, count) {
 
 	const hasVisibleTabs = Object.values(ADDRESS_SECTION_TABS).some(config => $(config.tab).data('available') === true);
 	$('#addressSectionTabs').css('display', hasVisibleTabs ? 'flex' : 'none');
+	// The divider only separates the balance from the tabs; with no tabs it is a stray line
+	$('#addressSectionTabsDivider').toggle(hasVisibleTabs);
 	syncAddressSectionTabs();
 }
 
