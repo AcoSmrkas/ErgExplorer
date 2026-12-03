@@ -363,8 +363,12 @@ a.address-detail-rank {
 	flex: 1 1 auto;
 	min-width: 0;
 
+	// Flex centers the whole box, so .token-icon's 3px padding-bottom would lift the picture ~2px above the
+	// text. Split the same 3px 2/1 instead: same 15px picture, centered on the cap height.
 	> .token-icon {
 		flex: none;
+		padding-bottom: 1px;
+		padding-top: 2px;
 	}
 
 	.token-name-head,
