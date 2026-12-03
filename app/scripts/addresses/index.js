@@ -6,14 +6,14 @@
 import { AddressState } from './state.js';
 import { ApiClient } from './api-client.js?v=60';
 import { BalanceSummary } from './balance-summary.js?v=76';
-import { AddressDetails } from './address-details.js?v=68';
-import { TransactionFormatter } from './transaction-formatter.js?v=89';
+import { AddressDetails } from './address-details.js?v=69';
+import { TransactionFormatter } from './transaction-formatter.js?v=90';
 import { UIControllers } from './ui-controllers.js?v=65';
 import { PendingTracker } from './pending-tracker.js?v=11';
 import { NftManager } from './nft-manager.js?v=1';
 import { MiningPanel } from './mining.js?v=1';
 import { StorageRentNotice } from './storage-rent.js?v=1';
-import { getTxType, isWalletAddress, getTxInOutType, analyzeTransfers } from './transaction-analyzer.js?v=11';
+import { getTxType, isWalletAddress, getTxInOutType, analyzeTransfers } from './transaction-analyzer.js?v=12';
 
 /**
  * Friendly addressbook URLs, e.g. /addresses/FAKU-Treasury -> the real address.

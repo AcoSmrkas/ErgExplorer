@@ -1,5 +1,5 @@
-import { LITHOS_TEMPLATES, TxInOut, TxType } from './constants.js?v=10';
-import { CONTRACT_TEMPLATES } from './contract-names.js?v=9';
+import { LITHOS_TEMPLATES, TxInOut, TxType } from './constants.js?v=11';
+import { CONTRACT_TEMPLATES } from './contract-names.js?v=10';
 
 /**
  * Determine transaction type based on input/output address types
@@ -101,8 +101,10 @@ export function detectContractFromErgotree(ergoTree, addressType = 'label') {
 		return 'Lithos Arbitrage';
 	}
 
-	for (const { name, template } of CONTRACT_TEMPLATES) {
-		if (ergoTree.endsWith(template)) {
+	// A template matches any tree that ends with it (the constants differ per box); an exact
+	// tree matches only itself.
+	for (const { name, template, exactTree } of CONTRACT_TEMPLATES) {
+		if (exactTree ? ergoTree === template : ergoTree.endsWith(template)) {
 			return name;
 		}
 	}
