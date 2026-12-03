@@ -53,7 +53,7 @@ const CONTRACT_NAME_GROUPS = [
 		N2T_POOL: 'Mew V2 Pool ERG-Token',
 		T2T_POOL: 'Mew V2 Pool Token-Token',
 		SWAP_ORDER: 'Mew V2 Swap Order'
-	}],
+	}, ['N2T_POOL', 'T2T_POOL', 'SWAP_ORDER']],
 	['ErgoRaffle', ERGORAFFLE_TEMPLATES, {
 		SERVICE: 'ErgoRaffle Service',
 		CREATE_PROXY: 'ErgoRaffle Raffle Creation',
