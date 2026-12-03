@@ -282,7 +282,7 @@ var addressBookAddresses = null;
 
 function loadContractNames() {
     if (contractNamesImport == null) {
-        contractNamesImport = import('./addresses/contract-names.js?v=8').catch(function(e) {
+        contractNamesImport = import('./addresses/contract-names.js?v=9').catch(function(e) {
             contractNamesImport = null;
             throw e;
         });

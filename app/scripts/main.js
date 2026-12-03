@@ -1778,7 +1778,7 @@ var contractAnalyzerImport = null;
 
 function loadContractTemplates() {
 	if (contractAnalyzerImport == null) {
-		contractAnalyzerImport = import('./addresses/transaction-analyzer.js?v=10').catch(function() {
+		contractAnalyzerImport = import('./addresses/transaction-analyzer.js?v=11').catch(function() {
 			return null;
 		});
 	}

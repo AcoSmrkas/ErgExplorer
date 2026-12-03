@@ -1,5 +1,5 @@
-import { LITHOS_TEMPLATES, TxInOut, TxType } from './constants.js?v=9';
-import { CONTRACT_TEMPLATES } from './contract-names.js?v=8';
+import { LITHOS_TEMPLATES, TxInOut, TxType } from './constants.js?v=10';
+import { CONTRACT_TEMPLATES } from './contract-names.js?v=9';
 
 /**
  * Determine transaction type based on input/output address types

@@ -1,6 +1,6 @@
 import { AddressState } from './state.js';
-import { TxType, TxInOut, AddressType } from './constants.js?v=9';
-import { detectContractFromErgotree, detectLithosFill, getTxType, getTxInOutType, analyzeTransfers } from './transaction-analyzer.js?v=10';
+import { TxType, TxInOut, AddressType } from './constants.js?v=10';
+import { detectContractFromErgotree, detectLithosFill, getTxType, getTxInOutType, analyzeTransfers } from './transaction-analyzer.js?v=11';
 import { PendingTracker } from './pending-tracker.js?v=11';
 
 function formatContractAddress(boxes, address, fallback, walletAddress) {
