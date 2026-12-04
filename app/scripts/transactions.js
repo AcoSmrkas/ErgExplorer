@@ -336,6 +336,8 @@ async function getOwnPendingTransaction() {
 // A confirmed tx is asked of api-p2p first. On 2026-12-04 it answered all 160 lookups in 0.3-1.4 s,
 // while api.ergoplatform took over 2 s on 28 of 160 and up to 28 s. api.ergoplatform is asked too
 // when api-p2p has not answered after TX_HEDGE_AFTER_MS, or at once when it fails or lacks the tx.
+// When api-p2p lacks it, our node's pool is asked as well: a pending tx then shows without waiting
+// for api.ergoplatform's own "not found" (15 s in one of its slow spells).
 const P2P_API_HOST = 'https://api-p2p.ergoplatform.com/api/v1/';
 const TX_HEDGE_AFTER_MS = 1500;
 const TX_FETCH_TIMEOUT_MS = 30000;
@@ -347,11 +349,16 @@ const TIP_CHECK_TIMEOUT_MS = 3000;
 
 function getExplorerTransaction(mempool, retries = 0) {
 	const lookup = mempool || networkType == 'testnet'
-		? fetchTxJson(getTxUrl(mempool))
+		? fetchTxJson(getTxUrl(mempool)).then(tx => ({ tx, ownPool: false }))
 		: getConfirmedTxFirst();
 
 	lookup
-	.then(async tx => {
+	.then(async ({ tx, ownPool }) => {
+		if (ownPool) {
+			printTransaction(tx, true);
+			return;
+		}
+
         txData = tx;
 
 		if (mempool) {
@@ -414,7 +421,9 @@ async function fetchTxJson(url, signal) {
 	const response = await fetch(url, { signal });
 
 	if (!response.ok) {
-		throw new Error('HTTP ' + response.status + ' from ' + url);
+		const error = new Error('HTTP ' + response.status + ' from ' + url);
+		error.status = response.status;
+		throw error;
 	}
 
 	const buffer = new TextDecoder('utf-8').decode(await response.arrayBuffer());
@@ -423,13 +432,14 @@ async function fetchTxJson(url, signal) {
 }
 
 /**
- * The confirmed tx from api-p2p or api.ergoplatform, whichever gives a good answer first (see
- * P2P_API_HOST). Rejects when neither has it.
+ * { tx, ownPool: false } with the confirmed tx from api-p2p or api.ergoplatform, whichever gives a
+ * good answer first, or { tx, ownPool: true } with the pending tx from our node's pool when api-p2p
+ * lacks it (see P2P_API_HOST). Rejects when none has it.
  */
 function getConfirmedTxFirst() {
 	const nodeHeight = getNodeHeight();
 	const sources = [
-		{ url: P2P_API_HOST + 'transactions/' + txId, accept: tx => isNearTip(tx, nodeHeight) },
+		{ url: P2P_API_HOST + 'transactions/' + txId, accept: tx => isNearTip(tx, nodeHeight), checkPoolWhenMissing: true },
 		{ url: getTxUrl(false), accept: () => true }
 	];
 
@@ -469,13 +479,22 @@ function getConfirmedTxFirst() {
 					if (done) return;
 
 					finish();
-					resolve(tx);
+					resolve({ tx, ownPool: false });
 				}, error => {
 					clearTimeout(timer);
 					if (done) return;
 
 					console.warn('Tx source failed: ' + source.url, error);
 					failed++;
+
+					if (source.checkPoolWhenMissing && error.status === 404 && MEMPOOL_API_HOST) {
+						getOwnPendingTransaction().then(tx => {
+							if (!tx || done) return;
+
+							finish();
+							resolve({ tx, ownPool: true });
+						});
+					}
 
 					if (failed === sources.length) {
 						finish();
