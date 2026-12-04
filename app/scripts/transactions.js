@@ -333,20 +333,33 @@ async function getOwnPendingTransaction() {
 	}
 }
 
+// A confirmed tx is asked of api-p2p first. On 2026-12-04 it answered all 160 lookups in 0.3-1.4 s,
+// while api.ergoplatform took over 2 s on 28 of 160 and up to 28 s. api.ergoplatform is asked too
+// when api-p2p has not answered after TX_HEDGE_AFTER_MS, or at once when it fails or lacks the tx.
+// When api-p2p lacks it, our node's pool is asked as well: a pending tx then shows without waiting
+// for api.ergoplatform's own "not found" (15 s in one of its slow spells).
+const P2P_API_HOST = 'https://api-p2p.ergoplatform.com/api/v1/';
+const TX_HEDGE_AFTER_MS = 1500;
+const TX_FETCH_TIMEOUT_MS = 30000;
+// api-p2p is load balanced, and in 2026-09 one of its backends stayed at an old height for weeks.
+// Its answer is not used when its tip (from the tx's confirmations) is more than this many blocks
+// behind our node: the outputs' spent state would be old.
+const P2P_MAX_TIP_LAG = 3;
+const TIP_CHECK_TIMEOUT_MS = 3000;
+
 function getExplorerTransaction(mempool, retries = 0) {
-	let txUrl = getTxUrl(mempool);
+	const lookup = mempool || networkType == 'testnet'
+		? fetchTxJson(getTxUrl(mempool)).then(tx => ({ tx, ownPool: false }))
+		: getConfirmedTxFirst();
 
-	fetch(txUrl)
-	.then(async response => {
-		if (!response.ok) {
-            throw new Error('Network response was not ok');
-        }
+	lookup
+	.then(async ({ tx, ownPool }) => {
+		if (ownPool) {
+			printTransaction(tx, true);
+			return;
+		}
 
-        let abuffer = await response.arrayBuffer();
-		const buffer = new TextDecoder("utf-8").decode(abuffer);
-        const stringFromBuffer = buffer.toString('utf8');
-
-        txData = JSONbig.parse(stringFromBuffer);
+        txData = tx;
 
 		if (mempool) {
 			let walletAddress = 'N/A'
@@ -401,6 +414,121 @@ function getExplorerTransaction(mempool, retries = 0) {
     		getTransaction(true);
     	}
     });
+}
+
+// The tx at url, parsed bigint-safe. Throws on an error answer.
+async function fetchTxJson(url, signal) {
+	const response = await fetch(url, { signal });
+
+	if (!response.ok) {
+		const error = new Error('HTTP ' + response.status + ' from ' + url);
+		error.status = response.status;
+		throw error;
+	}
+
+	const buffer = new TextDecoder('utf-8').decode(await response.arrayBuffer());
+
+	return JSONbig.parse(buffer);
+}
+
+/**
+ * { tx, ownPool: false } with the confirmed tx from api-p2p or api.ergoplatform, whichever gives a
+ * good answer first, or { tx, ownPool: true } with the pending tx from our node's pool when api-p2p
+ * lacks it (see P2P_API_HOST). Rejects when none has it.
+ */
+function getConfirmedTxFirst() {
+	const nodeHeight = getNodeHeight();
+	const sources = [
+		{ url: P2P_API_HOST + 'transactions/' + txId, accept: tx => isNearTip(tx, nodeHeight), checkPoolWhenMissing: true },
+		{ url: getTxUrl(false), accept: () => true }
+	];
+
+	return new Promise((resolve, reject) => {
+		const controllers = [];
+		let started = 0;
+		let failed = 0;
+		let done = false;
+		let hedgeTimer;
+
+		const finish = () => {
+			done = true;
+			clearTimeout(hedgeTimer);
+			controllers.forEach(controller => controller.abort());
+		};
+
+		const startNext = () => {
+			if (done || started >= sources.length) return;
+
+			const source = sources[started++];
+			const controller = new AbortController();
+			const timer = setTimeout(() => controller.abort(), TX_FETCH_TIMEOUT_MS);
+			controllers.push(controller);
+
+			clearTimeout(hedgeTimer);
+			hedgeTimer = setTimeout(startNext, TX_HEDGE_AFTER_MS);
+
+			fetchTxJson(source.url, controller.signal)
+				.then(async tx => {
+					if (!tx || tx.id !== txId) throw new Error('No tx in the answer from ' + source.url);
+					if (!(await source.accept(tx))) throw new Error('Behind the tip: ' + source.url);
+
+					return tx;
+				})
+				.then(tx => {
+					clearTimeout(timer);
+					if (done) return;
+
+					finish();
+					resolve({ tx, ownPool: false });
+				}, error => {
+					clearTimeout(timer);
+					if (done) return;
+
+					console.warn('Tx source failed: ' + source.url, error);
+					failed++;
+
+					if (source.checkPoolWhenMissing && error.status === 404 && MEMPOOL_API_HOST) {
+						getOwnPendingTransaction().then(tx => {
+							if (!tx || done) return;
+
+							finish();
+							resolve({ tx, ownPool: true });
+						});
+					}
+
+					if (failed === sources.length) {
+						finish();
+						reject(error);
+					} else if (failed === started) {
+						startNext();
+					}
+				});
+		};
+
+		startNext();
+	});
+}
+
+// Our node's height, or null when it does not answer in time
+function getNodeHeight() {
+	return fetchWithTimeout(NODE_FORMAT_GATEWAY + 'info', TIP_CHECK_TIMEOUT_MS, async (response) => {
+		if (!response.ok) return null;
+
+		const height = Number((await response.json()).fullHeight);
+
+		return Number.isInteger(height) && height > 0 ? height : null;
+	}).catch(() => null);
+}
+
+// Whether the source that gave tx is near our node's tip; true when our node's height is unknown
+async function isNearTip(tx, nodeHeight) {
+	const height = await nodeHeight;
+
+	if (height === null) return true;
+
+	const sourceTip = Number(tx.inclusionHeight) + Number(tx.numConfirmations) - 1;
+
+	return height - sourceTip <= P2P_MAX_TIP_LAG;
 }
 
 function spendsGenesisBox(id) {
@@ -841,14 +969,16 @@ async function isListedInPool(url) {
 
 /**
  * The tx as an indexer has it once it is in a block, or null while none does (still pending, its
- * block not indexed yet, or dropped). The explorer's copies come first: the indexed nodes' lacks
- * the token types and decompiled scripts, but they are the only ones of ours with the txs that spend
- * genesis boxes. sigmaspace, which is shutting down, is asked only when none of ours has the tx.
+ * block not indexed yet, or dropped). The explorers' copies come first, api-p2p's before
+ * api.ergoplatform's (it indexed new blocks first on 2026-12-04): the indexed nodes' lacks the token
+ * types and decompiled scripts, but they are the only ones of ours with the txs that spend genesis
+ * boxes. sigmaspace, which is shutting down, is asked only when none of ours has the tx.
  */
 async function getConfirmedTransaction() {
 	const urls = [getTxUrl(false)];
 
 	if (networkType != 'testnet') {
+		urls.unshift(P2P_API_HOST + 'transactions/' + txId);
 		urls.push(NODE_FORMAT_GATEWAY + 'explorer/api/v1/transactions/' + txId);
 		urls.push(NODE_FORMAT_GATEWAY + 'blockchain/transaction/byId/' + txId);
 	}
