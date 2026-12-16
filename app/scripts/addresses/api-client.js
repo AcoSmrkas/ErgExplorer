@@ -11,6 +11,9 @@ const DATA_FETCH_TIMEOUT_MS = 15000;
 // api.ergoplatform's mempool-by-address took 6.8 s and 11.8 s on cold addresses (2026-10-28)
 // while our node's answered in 0.65 s. See fetchMempool.
 const MEMPOOL_EXTRA_WAIT_MS = 1500;
+// Recent txs scanned for tokens this address minted into another address (findMintedTokenIds).
+// One gateway request; older mints like that are not found. Lite scans up to 500.
+const MINT_SCAN_TXS = 100;
 // Indexed nodes behind our gateway: same /blockchain/balance as the explorer's balance/total
 // (ERG, token ids, amounts and decimals matched on a 2,236-token address), and often faster when
 // that is cold. Not node.sigmaspace.io directly: its index kept 193 spent boxes of one tx
@@ -192,6 +195,64 @@ export const ApiClient = {
 				(data) => resolve(data.items.map(t => t.tokenId))
 			).fail(() => reject(new Error('Failed to fetch scam list')));
 		});
+	},
+
+	/**
+	 * Tokens the API files under this address: the address their minting box went to.
+	 * onlyNft never filters there (see tokens/byIssuedAddress.php), so plain tokens come too.
+	 */
+	getIssuedTokens() {
+		return new Promise((resolve, reject) => {
+			$.get(ERGEXPLORER_API_HOST + 'tokens/byIssuedAddress', { onlyNft: true, address: AddressState.walletAddress },
+				(data) => resolve((data && Array.isArray(data.items)) ? data.items : [])
+			).fail(() => reject(new Error('Failed to fetch issued tokens')));
+		});
+	},
+
+	/**
+	 * The API's data for these token ids
+	 */
+	getTokensById(tokenIds) {
+		return new Promise((resolve, reject) => {
+			$.post(ERGEXPLORER_API_HOST + 'tokens/byId', { onlyNft: false, ids: tokenIds },
+				(data) => resolve((data && Array.isArray(data.items)) ? data.items : [])
+			).fail(() => reject(new Error('Failed to fetch tokens')));
+		});
+	},
+
+	/**
+	 * Tokens minted in this address's last MINT_SCAN_TXS txs: a tx whose first input is this
+	 * address's box mints the token with that box's id (EIP-4), wherever the token goes. Lite
+	 * counts issued assets this way; the API files a token under the address that received it,
+	 * so one minted straight into another wallet (a Lithos pool's provision NFT) was missing.
+	 */
+	async findMintedTokenIds() {
+		if (networkType === 'testnet') return [];
+
+		const address = AddressState.walletAddress;
+		const page = await fetchWithTimeout(
+			INDEXED_NODE_HOST + 'blockchain/transaction/byAddress?offset=0&limit=' + MINT_SCAN_TXS + '&sortDirection=desc',
+			DATA_FETCH_TIMEOUT_MS,
+			readItemsBigJson,
+			// text/plain keeps it a simple request: no CORS preflight
+			{ method: 'POST', body: address, headers: { 'Content-Type': 'text/plain' } }
+		);
+
+		const ids = [];
+		for (const tx of page.items) {
+			const first = tx.inputs && tx.inputs[0];
+			if (!first || getBoxAddress(first) !== address) continue;
+
+			for (const output of tx.outputs || []) {
+				for (const asset of output.assets || []) {
+					if (asset.tokenId === first.boxId && !ids.includes(asset.tokenId)) {
+						ids.push(asset.tokenId);
+					}
+				}
+			}
+		}
+
+		return ids;
 	},
 
 	/**

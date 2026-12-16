@@ -4,12 +4,12 @@
  */
 
 import { AddressState } from './state.js';
-import { ApiClient } from './api-client.js?v=61';
-import { BalanceSummary } from './balance-summary.js?v=77';
-import { AddressDetails } from './address-details.js?v=70';
-import { TransactionFormatter } from './transaction-formatter.js?v=91';
+import { ApiClient } from './api-client.js?v=62';
+import { BalanceSummary } from './balance-summary.js?v=78';
+import { AddressDetails } from './address-details.js?v=71';
+import { TransactionFormatter } from './transaction-formatter.js?v=92';
 import { UIControllers } from './ui-controllers.js?v=65';
-import { PendingTracker } from './pending-tracker.js?v=12';
+import { PendingTracker } from './pending-tracker.js?v=13';
 import { NftManager } from './nft-manager.js?v=1';
 import { MiningPanel } from './mining.js?v=1';
 import { StorageRentNotice } from './storage-rent.js?v=1';
@@ -157,11 +157,7 @@ async function initializeAddressPage() {
 		onInitRequestDone();
 	}
 
-	if (typeof getIssuedNfts === 'function') {
-		getIssuedNfts(AddressState.walletAddress, onGotIssuedNftInfo, false);
-	} else {
-		console.warn('getIssuedNfts function not found');
-	}
+	loadIssuedAssets().catch(error => console.warn('Issued assets unavailable:', error));
 
 	// Rewards unlock a day after their block, so the tab loads once and the 60s refresh leaves it alone.
 	MiningPanel.load(AddressState.walletAddress)
@@ -171,6 +167,36 @@ async function initializeAddressPage() {
 	// Loads once, like the Mining tab: a consolidation shows up after a reload.
 	StorageRentNotice.load(AddressState.walletAddress)
 		.catch(error => console.warn('Storage rent notice unavailable:', error));
+}
+
+/**
+ * Issued Assets: the API's list, plus tokens minted from this address's box in its recent txs
+ * that the API files under the address that received them (findMintedTokenIds). Shown once,
+ * when both have answered or failed.
+ */
+async function loadIssuedAssets() {
+	const [listed, minted] = await Promise.allSettled([
+		ApiClient.getIssuedTokens(),
+		ApiClient.findMintedTokenIds()
+	]);
+	if (listed.status === 'rejected') console.warn(listed.reason);
+	if (minted.status === 'rejected') console.warn(minted.reason);
+
+	const items = listed.status === 'fulfilled' ? listed.value : [];
+	const known = new Set(items.map(token => token.id));
+	const missing = minted.status === 'fulfilled' ? minted.value.filter(id => !known.has(id)) : [];
+
+	if (missing.length > 0) {
+		try {
+			items.push(...await ApiClient.getTokensById(missing));
+		} catch (error) {
+			console.warn(error);
+		}
+	}
+
+	if (items.length === 0 || typeof processNftData !== 'function') return;
+
+	onGotIssuedNftInfo(items.reverse().map(processNftData), null);
 }
 
 /**
