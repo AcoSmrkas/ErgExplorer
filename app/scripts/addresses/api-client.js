@@ -135,6 +135,21 @@ function withRealAddresses(data) {
 	return data;
 }
 
+/**
+ * Newest first, also inside a block. The explorer API sorts by timestamp only, so the txs of one
+ * block came back in any order (positions 20, 22, 26, 27, 23 at height 1939020) and the latest tx
+ * of an address was not on top. The indexed nodes already answer in this order.
+ */
+function newestFirst(data) {
+	if (data && Array.isArray(data.items)) {
+		data.items.sort((a, b) =>
+			(Number(b.inclusionHeight) || 0) - (Number(a.inclusionHeight) || 0)
+			|| (Number(b.index) || 0) - (Number(a.index) || 0));
+	}
+
+	return data;
+}
+
 export const ApiClient = {
 	// First-load requests started by prefetch(), by request key. Each is handed out once;
 	// later calls (the 60s refresh, paging) fetch fresh.
@@ -370,7 +385,7 @@ export const ApiClient = {
 		try {
 			const data = await fetchFirst(this._txsSources(), TX_FETCH_TIMEOUT_MS);
 
-			AddressState.transactionsData = withRealAddresses(data);
+			AddressState.transactionsData = withRealAddresses(newestFirst(data));
 
 			return data;
 		} catch (error) {
