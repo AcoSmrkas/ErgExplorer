@@ -565,8 +565,7 @@ window.printGainersLosersAll = () => TokenUIControllers.selectRange(4);
 window.calculateTransferredAmount = (tx) => TokenAnalyzer.calculateTransferredAmount(tx);
 
 // The API returns 'EIP-004' for a standard token and R7's raw serialized hex otherwise.
-// Show an EIP-4 NFT code by its name and anything else as "Non-standard", saying what R7
-// holds rather than printing the hex.
+// Show an EIP-4 NFT code by its name and anything else as "Non-standard" (hex in the tooltip).
 function formatTokenType(type) {
 	if (type == undefined || type === '' || type === 'None') {
 		return 'Unknown';
@@ -581,41 +580,5 @@ function formatTokenType(type) {
 		return 'EIP-004 NFT (' + nftType + ')';
 	}
 
-	return 'Non-standard <span class="text-muted" title="R7: ' + type + '">(' + describeR7(type) + ')</span>';
-}
-
-function describeR7(hex) {
-	const bytes = hex.match(/../g).map(b => parseInt(b, 16));
-
-	if (bytes[0] == 0x0e) {
-		// Coll[Byte]: VLQ length, then the bytes
-		let len = 0, shift = 0, i = 1;
-		while (i < bytes.length) {
-			const b = bytes[i++];
-			len |= (b & 0x7f) << shift;
-			shift += 7;
-			if ((b & 0x80) == 0) break;
-		}
-
-		const body = new Uint8Array(bytes.slice(i, i + len));
-		try {
-			const text = new TextDecoder('utf-8', { fatal: true }).decode(body);
-			try {
-				JSON.parse(text);
-				return 'R7 holds JSON data';
-			} catch (e) {
-				return /^[\x20-\x7e\s -￿]*$/.test(text) ? 'R7 holds text' : 'R7 holds bytes';
-			}
-		} catch (e) {
-			return 'R7 holds bytes';
-		}
-	}
-
-	switch (bytes[0]) {
-		case 0x04: return 'R7 holds an Int';
-		case 0x05: return 'R7 holds a Long';
-		case 0x10: return 'R7 holds an Int array';
-		case 0x11: return 'R7 holds a Long array';
-		default: return 'R7 isn\'t an EIP-4 type';
-	}
+	return '<span title="R7: ' + type + '">Non-standard</span>';
 }
