@@ -1,6 +1,6 @@
 import { ApiClient } from './api-client.js?v=62';
 import { AddressState } from './state.js';
-import { isLpTokenData } from '../common/lp-tokens.js?v=4';
+import { isLpTokenData } from '../common/lp-tokens.js?v=5';
 
 // After a watched tx confirms, the balance indexers can trail the lookup that saw it confirm
 // by a block or more: the balance is re-read this often, this many times, until it changes.
