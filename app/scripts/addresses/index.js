@@ -6,7 +6,7 @@
 import { AddressState } from './state.js';
 import { ApiClient } from './api-client.js?v=62';
 import { BalanceSummary } from './balance-summary.js?v=79';
-import { AddressDetails } from './address-details.js?v=73';
+import { AddressDetails } from './address-details.js?v=74';
 import { TransactionFormatter } from './transaction-formatter.js?v=93';
 import { UIControllers } from './ui-controllers.js?v=65';
 import { PendingTracker } from './pending-tracker.js?v=13';

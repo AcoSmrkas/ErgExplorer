@@ -36,6 +36,7 @@ export const AddressDetails = {
 	_reset() {
 		$('#verifiedOwner').empty();
 		$('#addressName').empty();
+		$('#otherNames').empty();
 		$('#verifiedOwnerHolder').attr('class', 'address-detail-chip address-detail-owner');
 		$('#verifiedOwnerHolder').hide();
 		$('#addressNameHolder').hide();
@@ -148,19 +149,51 @@ export const AddressDetails = {
 		const address = AddressState.walletAddress;
 		await loadMewNames();
 
-		const name = getMewName(address);
-		if (!name || address !== AddressState.walletAddress) return;
+		const names = getMewNames(address);
+		if (names.length === 0 || address !== AddressState.walletAddress) return;
 
-		// Not MEW_NAMES_HOST/<name>: that one forwards to the website the name's owner set
-		$('<a>')
-			.attr('href', MEW_NAMES_HOST + '?name=' + encodeURIComponent(name))
+		// A name from the URL counts only when the address holds it: anyone can write a link
+		const searched = this._getNameFromUrl();
+		const name = names.includes(searched) ? searched : names[0];
+
+		this._mewNameLink(name)
 			.attr('title', 'Mew Name held by this address')
-			.attr('target', '_blank')
-			.attr('rel', 'noopener')
-			.text(name)
 			.appendTo($('#addressName').empty());
+		this._showOtherNames(names.filter(other => other !== name));
 		$('#addressNameHolder').show();
 		this._showHolderIfNeeded();
+	},
+
+	_getNameFromUrl() {
+		try {
+			return decodeURIComponent(params['name'] || '');
+		} catch (error) {
+			return '';
+		}
+	},
+
+	// Not MEW_NAMES_HOST/<name>: that one forwards to the website the name's owner set
+	_mewNameLink(name) {
+		return $('<a>')
+			.attr('href', MEW_NAMES_HOST + '?name=' + encodeURIComponent(name))
+			.attr('target', '_blank')
+			.attr('rel', 'noopener')
+			.text(name);
+	},
+
+	_showOtherNames(names) {
+		const holder = $('#otherNames').empty();
+		if (names.length === 0) return;
+
+		const label = names.length + ' more ' + (names.length === 1 ? 'name' : 'names') + ' held by this address';
+		$('<button type="button" data-bs-toggle="dropdown" aria-expanded="false">')
+			.attr('title', label)
+			.attr('aria-label', label)
+			.text('+' + names.length)
+			.appendTo(holder);
+		$('<ul class="dropdown-menu">')
+			.append(names.map(name => $('<li>').append(this._mewNameLink(name).addClass('dropdown-item'))))
+			.appendTo(holder);
 	},
 
 	_showDetectedContractName() {

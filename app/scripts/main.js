@@ -397,7 +397,8 @@ async function searchMewName(query, addressesOnly) {
 	}
 
 	if (response != null && response.ok) {
-		goToWalletAddressUrl(address);
+		//The wallet may hold other names too, so the address page is told which one was searched
+		window.location.assign(getWalletAddressUrl(address + '&name=' + encodeURIComponent(name)));
 		return true;
 	}
 
@@ -1815,7 +1816,7 @@ function isShortenedAddress(text, address) {
 
 //Mew Names: the .erg and .ergo names wallets hold on chain, by address. The whole list is one small
 //request, so it is read once and kept for a few minutes. Without it addresses show as they are.
-const MEW_NAMES_CACHE_KEY = 'mewNames';
+const MEW_NAMES_CACHE_KEY = 'mewNamesByAddress';
 const MEW_NAMES_CACHE_MS = 5 * 60 * 1000;
 const MEW_NAMES_PAGE_SIZE = 500;
 //What a name can hold; labels go into the page as HTML
@@ -1831,7 +1832,7 @@ function loadMewNames() {
 
 	if (mewNamesRequest == null) {
 		mewNamesRequest = getMewNamesList().then(function(list) {
-			mewNames = new Map(list.filter(([, name]) => MEW_NAME_PATTERN.test(name)));
+			mewNames = new Map(list);
 		}).catch(function(error) {
 			console.warn('No Mew Names:', error);
 		});
@@ -1840,7 +1841,7 @@ function loadMewNames() {
 	return mewNamesRequest;
 }
 
-//[address, name] pairs
+//[address, names] pairs
 async function getMewNamesList() {
 	try {
 		const cached = JSON.parse(localStorage.getItem(MEW_NAMES_CACHE_KEY));
@@ -1868,7 +1869,7 @@ async function getMewNamesList() {
 		total = page.total;
 	} while (records.length < total);
 
-	const names = [...pickMewNames(records)];
+	const names = [...groupMewNames(records)];
 
 	try {
 		localStorage.setItem(MEW_NAMES_CACHE_KEY, JSON.stringify({ at: Date.now(), names: names }));
@@ -1877,33 +1878,36 @@ async function getMewNamesList() {
 	return names;
 }
 
-//One name per address, picked as the Mew Names API picks its primaryName: the shortest, then the first
-//alphabetically. Anyone can point a name at someone else's address, so only names the address also
+//The names each address holds, ordered as the Mew Names API picks its primaryName: the shortest first,
+//then alphabetically. Anyone can point a name at someone else's address, so only names the address also
 //controls count.
-function pickMewNames(records) {
-	const picked = new Map();
+function groupMewNames(records) {
+	const grouped = new Map();
 
 	for (const record of records) {
-		if (record.status != 'active' || record.address != record.controller) continue;
+		if (record.status != 'active' || record.address != record.controller || !MEW_NAME_PATTERN.test(record.name)) continue;
 
-		const current = picked.get(record.address);
-
-		if (current == undefined || record.name.length < current.length
-			|| (record.name.length == current.length && record.name < current)) {
-			picked.set(record.address, record.name);
+		if (!grouped.has(record.address)) {
+			grouped.set(record.address, []);
 		}
+
+		grouped.get(record.address).push(record.name);
 	}
 
-	return picked;
+	for (const names of grouped.values()) {
+		names.sort((a, b) => a.length - b.length || (a < b ? -1 : 1));
+	}
+
+	return grouped;
 }
 
-function getMewName(address) {
-	return mewNames.get(address);
+function getMewNames(address) {
+	return mewNames.get(address) || [];
 }
 
 //The address's first characters stay next to the name, as in the book's labels
 function getMewNameLabel(address) {
-	const name = getMewName(address);
+	const name = getMewNames(address)[0];
 
 	return name == undefined ? undefined : name + ' (' + address.substr(0, 4) + ')';
 }
