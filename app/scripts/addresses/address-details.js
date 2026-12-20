@@ -30,6 +30,7 @@ export const AddressDetails = {
 		}
 
 		this._showDetectedContractName();
+		this._showMewName();
 	},
 
 	_reset() {
@@ -140,6 +141,25 @@ export const AddressDetails = {
 			$('#addressNameHolder').show();
 		}
 
+		this._showHolderIfNeeded();
+	},
+
+	async _showMewName() {
+		const address = AddressState.walletAddress;
+		await loadMewNames();
+
+		const name = getMewName(address);
+		if (!name || address !== AddressState.walletAddress) return;
+
+		// Not MEW_NAMES_HOST/<name>: that one forwards to the website the name's owner set
+		$('<a>')
+			.attr('href', MEW_NAMES_HOST + '?name=' + encodeURIComponent(name))
+			.attr('title', 'Mew Name held by this address')
+			.attr('target', '_blank')
+			.attr('rel', 'noopener')
+			.text(name)
+			.appendTo($('#addressName').empty());
+		$('#addressNameHolder').show();
 		this._showHolderIfNeeded();
 	},
 

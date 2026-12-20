@@ -23,6 +23,7 @@ $(function() {
         contractAnalyzer = analyzer;
         redrawMempoolRows();
     });
+    loadMewNames().then(redrawMempoolRows);
 
     setInterval(updateAges, 1000);
     setInterval(() => {
@@ -181,6 +182,7 @@ function getMempoolFlow(item) {
     };
 }
 
+// Leaves Mew Names out: they name wallets, and pickParty looks here for the contract a tx used.
 function getPartyLabel(address) {
     return getOwner(address) || getContractLabel(address);
 }
@@ -221,7 +223,7 @@ function formatMempoolParties(parties, side) {
     }
 
     return '<a class="address-string" title="' + address + '" addr="' + address + '" href="' + getWalletAddressUrl(address) + '">' +
-        (getPartyLabel(address) || formatAddressString(address, 6)) + '</a>' +
+        (getPartyLabel(address) || getMewNameLabel(address) || formatAddressString(address, 6)) + '</a>' +
         (others > 0 ? ' <span class="text-light" title="' + title + '">+' + others + '</span>' : '');
 }
 
