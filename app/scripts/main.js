@@ -336,6 +336,8 @@ async function searchAddress() {
 	let searchQuery = $('#searchInput').val().trim();
 	searchType = $('#searchType').val();
 
+	if ((searchType == '*' || searchType == '0') && await searchMewName(searchQuery, searchType == '0')) return;
+
 	if (searchType == "*") {
 		checkErgoIdentifier(searchQuery);
 
@@ -370,6 +372,44 @@ async function searchAddress() {
 		default:
 			break;
 	}
+}
+
+//A Mew Name such as aco.erg opens the wallet it points to. False when the search should go on: not a
+//name, or one nobody holds, which the automatic search then looks for among tokens.
+async function searchMewName(query, addressesOnly) {
+	//As the resolver reads names: lowercase, without the variation selectors keyboards add to emoji
+	const name = query.toLowerCase().replace(/[\uFE0E\uFE0F]/g, '');
+
+	if (networkType == 'testnet' || !MEW_NAME_PATTERN.test(name)) return false;
+
+	let response;
+	let address;
+
+	try {
+		response = await fetch(MEW_NAMES_HOST + 'api/v1/resolve?name=' + encodeURIComponent(name), { signal: AbortSignal.timeout(10000) });
+
+		if (response.ok) {
+			address = (await response.json()).address;
+			qfleetSDKcore.ErgoAddress.fromBase58(address);
+		}
+	} catch (e) {
+		response = null;
+	}
+
+	if (response != null && response.ok) {
+		goToWalletAddressUrl(address);
+		return true;
+	}
+
+	//Only these say the name leads nowhere. Any other answer means it couldn't be looked up.
+	const unknown = response != null && (response.status == 404 || response.status == 400);
+
+	if (unknown && !addressesOnly) return false;
+
+	$('#toastBody').text(unknown ? 'No address found for ' + name + '.' : 'Could not look up ' + name + '. Please try again.');
+	showToast();
+
+	return true;
 }
 
 function checkErgoIdentifier(input) {
