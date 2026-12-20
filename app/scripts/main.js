@@ -1741,9 +1741,11 @@ function getAddressesInfo() {
 		contractAnalyzer = analyzer;
 		labelAddressStrings();
 	});
+
+	loadMewNames().then(labelAddressStrings);
 }
 
-//The book's name wins; a contract template only names an address still shown as
+//The book's name wins; a Mew Name or a contract template only names an address still shown as
 //its shortened self, so it never replaces a label a page already chose (the
 //address page names Lithos pool boxes after the fill they took part in).
 function labelAddressStrings() {
@@ -1756,7 +1758,7 @@ function labelAddressStrings() {
 		let label = getOwner(address);
 
 		if (label == undefined && isShortenedAddress($(this).text(), address)) {
-			label = getContractLabel(address);
+			label = getMewNameLabel(address) || getContractLabel(address);
 		}
 
 		if (label != undefined) {
@@ -1769,6 +1771,101 @@ function isShortenedAddress(text, address) {
 	let parts = text.split('...');
 
 	return text == address || (parts.length == 2 && address.startsWith(parts[0]) && address.endsWith(parts[1]));
+}
+
+//Mew Names: the .erg and .ergo names wallets hold on chain, by address. The whole list is one small
+//request, so it is read once and kept for a few minutes. Without it addresses show as they are.
+const MEW_NAMES_CACHE_KEY = 'mewNames';
+const MEW_NAMES_CACHE_MS = 5 * 60 * 1000;
+const MEW_NAMES_PAGE_SIZE = 500;
+//What a name can hold; labels go into the page as HTML
+const MEW_NAME_PATTERN = /^[a-z0-9\-\u{1F000}-\u{1FFFF}]+\.(erg|ergo)$/u;
+
+var mewNames = new Map();
+var mewNamesRequest = null;
+
+function loadMewNames() {
+	if (networkType == 'testnet') {
+		return Promise.resolve();
+	}
+
+	if (mewNamesRequest == null) {
+		mewNamesRequest = getMewNamesList().then(function(list) {
+			mewNames = new Map(list.filter(([, name]) => MEW_NAME_PATTERN.test(name)));
+		}).catch(function(error) {
+			console.warn('No Mew Names:', error);
+		});
+	}
+
+	return mewNamesRequest;
+}
+
+//[address, name] pairs
+async function getMewNamesList() {
+	try {
+		const cached = JSON.parse(localStorage.getItem(MEW_NAMES_CACHE_KEY));
+
+		if (cached && Date.now() - cached.at < MEW_NAMES_CACHE_MS) {
+			return cached.names;
+		}
+	} catch (e) {}
+
+	const records = [];
+	let total = 0;
+
+	do {
+		const response = await fetch(MEW_NAMES_HOST + 'api/v1/names?offset=' + records.length + '&limit=' + MEW_NAMES_PAGE_SIZE, { signal: AbortSignal.timeout(10000) });
+
+		if (!response.ok) {
+			throw new Error('Mew Names answered ' + response.status);
+		}
+
+		const page = await response.json();
+
+		if (page.names.length == 0) break;
+
+		records.push(...page.names);
+		total = page.total;
+	} while (records.length < total);
+
+	const names = [...pickMewNames(records)];
+
+	try {
+		localStorage.setItem(MEW_NAMES_CACHE_KEY, JSON.stringify({ at: Date.now(), names: names }));
+	} catch (e) {}
+
+	return names;
+}
+
+//One name per address, picked as the Mew Names API picks its primaryName: the shortest, then the first
+//alphabetically. Anyone can point a name at someone else's address, so only names the address also
+//controls count.
+function pickMewNames(records) {
+	const picked = new Map();
+
+	for (const record of records) {
+		if (record.status != 'active' || record.address != record.controller) continue;
+
+		const current = picked.get(record.address);
+
+		if (current == undefined || record.name.length < current.length
+			|| (record.name.length == current.length && record.name < current)) {
+			picked.set(record.address, record.name);
+		}
+	}
+
+	return picked;
+}
+
+function getMewName(address) {
+	return mewNames.get(address);
+}
+
+//The address's first characters stay next to the name, as in the book's labels
+function getMewNameLabel(address) {
+	const name = getMewName(address);
+
+	return name == undefined ? undefined : name + ' (' + address.substr(0, 4) + ')';
 }
 
 //Contract templates (addresses/constants.js) are some 200 kB, so they load only
@@ -1937,7 +2034,7 @@ function formatTxAddressString(address, formattedAddress = null, walletAddress =
 	} else if (getOwner(address) != undefined) {
 		formattedAddress = getOwner(address);
 	} else if (formattedAddress == null) {
-		formattedAddress = formatAddressString(address, 10);
+		formattedAddress = getMewNameLabel(address) || formatAddressString(address, 10);
 	}
 
 	let addressString = '<a title="' + address + '" class="address-string" addr="' + address + '" href="' + getWalletAddressUrl(address) + '" >' + formattedAddress + '</a>';
