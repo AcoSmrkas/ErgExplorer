@@ -20,6 +20,7 @@
 	--h: 104px;
 	--logo: 66px;
 	--pad-r: 22px;
+	--text-end: 27%;
 	--cyan: #04dfff;
 	--yellow: #f9d72d;
 	--ink: #1d1036;
@@ -146,6 +147,79 @@ html[data-bs-theme="light"] .mew-ad {
 	height: var(--s);
 	opacity: 0;
 	animation: mewad-twinkle var(--d) ease-in-out var(--dl) infinite;
+}
+
+// ---------- Christmas ----------
+
+.mew-ad__snow,
+.mew-ad__ground,
+.mew-ad__hat {
+	display: none;
+
+	.is-festive & {
+		display: block;
+	}
+}
+
+// Three depths of snow. Each layer is one tile taller than the banner and falls by exactly one tile.
+.mew-ad__snow {
+	position: absolute;
+	inset: 0 -12px;
+	// fainter behind the name and tagline, where a flake can pass for a full stop
+	-webkit-mask: linear-gradient(90deg, rgba(0, 0, 0, .3) var(--text-end), #000 calc(var(--text-end) + 8%));
+	mask: linear-gradient(90deg, rgba(0, 0, 0, .3) var(--text-end), #000 calc(var(--text-end) + 8%));
+	animation: mewad-sway 7s ease-in-out infinite alternate;
+
+	i {
+		position: absolute;
+		inset: -130px 0 0;
+		animation: mewad-snow linear infinite;
+	}
+
+	i:nth-child(1) {
+		background: radial-gradient(1.2px 1.2px at 8% 12%, rgba(255, 255, 255, 0.6) 60%, transparent),
+			radial-gradient(1px 1px at 31% 58%, rgba(255, 255, 255, 0.5) 60%, transparent),
+			radial-gradient(1.3px 1.3px at 52% 27%, rgba(255, 255, 255, 0.6) 60%, transparent),
+			radial-gradient(1px 1px at 74% 83%, rgba(255, 255, 255, 0.5) 60%, transparent),
+			radial-gradient(1.2px 1.2px at 93% 46%, rgba(255, 255, 255, 0.55) 60%, transparent);
+		background-size: 190px 130px;
+		animation-duration: 15s;
+	}
+
+	i:nth-child(2) {
+		background: radial-gradient(1.8px 1.8px at 14% 71%, rgba(255, 255, 255, 0.75) 60%, transparent),
+			radial-gradient(1.6px 1.6px at 43% 19%, rgba(255, 255, 255, 0.7) 60%, transparent),
+			radial-gradient(1.9px 1.9px at 68% 52%, rgba(255, 255, 255, 0.75) 60%, transparent),
+			radial-gradient(1.6px 1.6px at 88% 90%, rgba(255, 255, 255, 0.7) 60%, transparent);
+		background-size: 250px 130px;
+		animation-duration: 10s;
+	}
+
+	i:nth-child(3) {
+		background: radial-gradient(2.6px 2.6px at 22% 34%, rgba(255, 255, 255, 0.9) 60%, transparent),
+			radial-gradient(2.3px 2.3px at 61% 78%, rgba(255, 255, 255, 0.85) 60%, transparent),
+			radial-gradient(2.7px 2.7px at 86% 9%, rgba(255, 255, 255, 0.9) 60%, transparent);
+		background-size: 330px 130px;
+		animation-duration: 7s;
+	}
+}
+
+.mew-ad__ground {
+	position: absolute;
+	left: 0;
+	bottom: 0;
+	width: 100%;
+	height: 17px;
+}
+
+// moves with the ears
+.mew-ad__hat {
+	transform-box: fill-box;
+	transform-origin: 50% 100%;
+
+	.is-perk & {
+		animation: mewad-perk .55s ease-out;
+	}
 }
 
 // ---------- brand ----------
@@ -665,6 +739,22 @@ html[data-bs-theme="light"] .mew-ad {
 	}
 }
 
+// one label per site, stacked so the button keeps its width
+.mew-ad__cta-text {
+	display: grid;
+	justify-items: center;
+}
+
+.mew-ad__go {
+	grid-area: 1 / 1;
+	opacity: 0;
+	transition: opacity .25s ease;
+
+	&.is-on {
+		opacity: 1;
+	}
+}
+
 .mew-ad__arrow {
 	width: 17px;
 	height: 17px;
@@ -706,7 +796,8 @@ html[data-bs-theme="light"] .mew-ad {
 		transform: none;
 	}
 
-	.mew-ad__peek {
+	.mew-ad__peek,
+	.is-festive .mew-ad__snow {
 		display: none;
 	}
 }
@@ -727,6 +818,7 @@ html[data-bs-theme="light"] .mew-ad {
 		--h: 96px;
 		--logo: 58px;
 		--pad-r: 16px;
+		--text-end: 44%;
 		gap: 14px;
 		padding-left: 14px;
 	}
@@ -748,6 +840,7 @@ html[data-bs-theme="light"] .mew-ad {
 	.mew-ad {
 		--h: 88px;
 		--logo: 50px;
+		--text-end: 60%;
 	}
 
 	.mew-ad__cta {
@@ -840,6 +933,15 @@ html[data-bs-theme="light"] .mew-ad {
 @keyframes mewad-twinkle {
 	0%, 62%, 100% { opacity: 0; transform: scale(.2) rotate(0deg); }
 	31% { opacity: 1; transform: scale(1) rotate(45deg); }
+}
+
+@keyframes mewad-snow {
+	to { transform: translateY(130px); }
+}
+
+@keyframes mewad-sway {
+	from { transform: translateX(-10px); }
+	to { transform: translateX(10px); }
 }
 
 @keyframes mewad-breathe {
