@@ -3,7 +3,7 @@
 	'use strict';
 
 	var SCENE_MS = 4600;
-	var PEEKS = { 1: 'up', 3: 'down', 5: 'up' };
+	var LINK_MS = 400;
 	var SLOTS = ['is-on', 'is-next', 'is-prev', 'is-gone-l', 'is-gone-r', 'is-intro'];
 
 	function init(ad) {
@@ -23,6 +23,7 @@
 		var current = parseInt(ad.getAttribute('data-scene'), 10) || 0;
 		var running = false;
 		var hovering = false;
+		var focused = false;
 		var onScreen = true;
 		var ready = false;
 		var sceneDue = 0;
@@ -173,9 +174,7 @@
 				}, 1500);
 			}
 
-			if (PEEKS[i]) {
-				peekOut(PEEKS[i], 1300);
-			}
+			peekOut(scenes[i].getAttribute('data-peek'), 1300);
 		}
 
 		function show(next) {
@@ -194,6 +193,10 @@
 			lines[next].classList.remove('is-off');
 			lines[next].classList.add('is-on');
 			place(false);
+			// the old link holds until the new scene is mostly in, so a tap opens the site it was aimed at
+			setTimeout(function () {
+				ad.linkTo(scenes[current]);
+			}, LINK_MS);
 
 			try {
 				sessionStorage.setItem('mewAdScene', next);
@@ -228,7 +231,7 @@
 			}
 			running = true;
 			ad.classList.remove('is-paused');
-			if (!hovering) {
+			if (!hovering && !focused) {
 				schedule(remaining);
 			}
 			later('blink', blink, 1800);
@@ -294,15 +297,28 @@
 			}
 		});
 
-		// hold the current scene while the pointer is over the banner; the cat by the button says hi
+		function hold() {
+			if (!hovering && !focused) {
+				remaining = Math.max(1200, sceneDue - Date.now());
+				clearTimeout(timers.scene);
+			}
+		}
+
+		function release() {
+			if (running && !hovering && !focused) {
+				schedule(remaining);
+			}
+		}
+
+		// hold the current scene while the pointer is over the banner; the cat by the button says hi,
+		// unless it is already in the scene
 		ad.addEventListener('pointerenter', function (e) {
 			if (e.pointerType !== 'mouse') {
 				return;
 			}
+			hold();
 			hovering = true;
-			remaining = Math.max(1200, sceneDue - Date.now());
-			clearTimeout(timers.scene);
-			if (running) {
+			if (running && scenes[current].getAttribute('data-peek') !== 'none') {
 				peekOut('up', 250);
 			}
 		});
@@ -312,8 +328,21 @@
 				return;
 			}
 			hovering = false;
-			if (running) {
-				schedule(remaining);
+			release();
+		});
+
+		// the link changes with the scene, so hold it for keyboard focus too
+		ad.addEventListener('focus', function () {
+			if (ad.matches(':focus-visible')) {
+				hold();
+				focused = true;
+			}
+		});
+
+		ad.addEventListener('blur', function () {
+			if (focused) {
+				focused = false;
+				release();
 			}
 		});
 
