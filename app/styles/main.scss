@@ -633,8 +633,7 @@ span.skeleton:empty::before {
 		}
 	}
 
-	// In every theme: the build's CSS minifier can't read nested rules, and lets the mew theme's
-	// ones in vars.css apply everywhere
+	// The light and mew themes colour the name itself: here it follows its link, hover included
 	#navbarNav .nav-controls .networkType {
 		color: inherit;
 	}
@@ -708,14 +707,13 @@ span.skeleton:empty::before {
 	color: var(--text-color);
 }
 
-.btn-primary {
+.btn-primary, .btn-primary:focus, .btn-primary:active {
 	background-color: var(--borders);
-	border-color: var(--borders);
+	border: none;
 }
 
 .btn-primary:hover {
 	background-color: var(--main-color);
-	border-color: var(--main-color);
 }
 
 .btn-info {
