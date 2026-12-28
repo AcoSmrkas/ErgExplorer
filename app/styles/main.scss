@@ -631,10 +631,12 @@ span.skeleton:empty::before {
 		&:hover {
 			color: var(--main-color) !important;
 		}
+	}
 
-		.networkType {
-			color: inherit;
-		}
+	// In every theme: the build's CSS minifier can't read nested rules, and lets the mew theme's
+	// ones in vars.css apply everywhere
+	#navbarNav .nav-controls .networkType {
+		color: inherit;
 	}
 
 	// Opens over the page, not inside the row
