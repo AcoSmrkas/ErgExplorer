@@ -576,6 +576,11 @@ span.skeleton:empty::before {
 	text-align: right;
 }
 
+// Past the light theme's rule that colors every link
+#navbarNav .nav-link.active {
+	color: var(--main-color) !important;
+}
+
 // Just past the collapse width the links run into the network and theme controls, which are wider
 // than the logo: centre the links in the space between the two, a little tighter
 @media only screen and (min-width: 992px) and (max-width: 1199.98px) {
@@ -594,13 +599,54 @@ span.skeleton:empty::before {
 		width: 100%;
 	}
 
+	// The open menu: a row per link, lined up with the logo, then the network and theme controls in one row
 	.navbar-nav {
-		padding-top: 15px;
-		padding-right: 15px;
+		padding-top: 6px;
 	}
 
 	.nav-item {
-		text-align: right;
+		border-top: 1px solid var(--borders);
+		text-align: left;
+	}
+
+	#navbarNav .nav-link {
+		padding: 10px 0;
+		color: var(--text-strong);
+	}
+
+	// On the right, within reach of the thumb
+	.nav-controls {
+		align-items: center;
+		justify-content: flex-end;
+	}
+
+	#navbarNav .nav-controls .dropdown-toggle {
+		padding: 8px;
+	}
+
+	// The mew theme dims the network's name: here it's as bright as the links
+	html[data-theme="mew"] #navbarNav .nav-controls .dropdown-toggle {
+		color: var(--text-strong) !important;
+
+		&:hover {
+			color: var(--main-color) !important;
+		}
+
+		.networkType {
+			color: inherit;
+		}
+	}
+
+	// Opens over the page, not inside the row
+	.nav-controls .dropdown-menu {
+		position: absolute;
+	}
+
+	// Wide enough to tap, and centred under the menu button
+	#navbarNav .nav-controls .theme-switcher {
+		width: 44px;
+		margin-right: -10px;
+		text-align: center;
 	}
 }
 
@@ -616,6 +662,12 @@ span.skeleton:empty::before {
 
 .navbar-toggler-bars {
 	font-size: 1.7rem;
+	width: 0.875em;
+}
+
+// The bars turn into an X while the menu is open
+.navbar-toggler[aria-expanded="true"] .navbar-toggler-bars::before {
+	content: "\f00d";
 }
 
 .navbar-toggler-bars:hover, .navbar-toggler-bars:focus {
@@ -638,6 +690,12 @@ span.skeleton:empty::before {
 
 #dropdown > ul > li > a:hover {
 	background-color: var(--main-color);
+}
+
+// The dark theme's Bootstrap fills it plain white
+#dropdown .dropdown-divider {
+	background: none;
+	border-color: var(--borders);
 }
 
 #rightNav {
