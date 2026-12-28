@@ -81,6 +81,7 @@ label {
 .addressbook-search-input {
 	flex: 1 1 auto;
 	min-width: 0;
+	text-overflow: ellipsis;
 }
 
 .addressbook-filter-controls {
@@ -95,19 +96,18 @@ label {
 	}
 }
 
+// Sets "Filter" apart from the order list next to it; on phones each has its own row
+@media (min-width: 576px) {
+	.addressbook-filter-controls .form-select + .form-label {
+		padding-left: 0.5em;
+	}
+}
+
 .addressbook-address-group + .addressbook-address-group {
 	margin-top: 0.75rem;
 }
 
 @media (max-width: 575.98px) {
-	.addressbook-search-form {
-		flex-wrap: wrap;
-	}
-
-	.addressbook-search-input {
-		flex-basis: 100%;
-	}
-
 	.addressbook-filter-controls {
 		justify-content: flex-start;
 
