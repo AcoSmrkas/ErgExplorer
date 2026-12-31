@@ -12,7 +12,7 @@ $(function() {
 
 	initSimpleMode();
 
-	initSocket();
+	socketTimer = setTimeout(initSocket, SOCKET_AFTER_MS);
 	getTokenIcons(onGotPrices);
 	getPrices(onGotPrices);
 
@@ -51,6 +51,10 @@ function onToggleSimpleMode() {
 	} catch {}
 }
 
+// The socket sends each visitor all pending txs again and again, and only helps to find a pending tx
+// the lookups miss. So it opens only when no tx is shown by then: in 2026-12, 98% of the pages had one.
+const SOCKET_AFTER_MS = 3000;
+let socketTimer;
 let socket = undefined;
 // A pending tx can be found by the REST lookup, the explorer fallback and the socket; print it once.
 let printedPending = false;
@@ -539,6 +543,8 @@ function spendsGenesisBox(id) {
 
 // Also run again by the tracker, to show a tx that confirmed in place of its pending view.
 function printTransaction(data, mempool) {
+	clearTimeout(socketTimer);
+
 	if (mempool) {
 		if (printedPending) return;
 		printedPending = true;
