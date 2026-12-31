@@ -1,4 +1,5 @@
 import { AddressState } from './state.js';
+import { drawRows } from './draw-rows.js?v=1';
 
 function getOwnedAssetTypeTabs() {
 	return [
@@ -28,6 +29,20 @@ function createAssetTypeCounts(configs) {
 		counts[config.key] = 0;
 		return counts;
 	}, {});
+}
+
+/**
+ * By name, burned ones last. The id decides between equal names, so that a refresh doesn't shuffle them.
+ */
+function compareNfts(a, b) {
+	return Number(a.data.isBurned === 't') - Number(b.data.isBurned === 't')
+		|| compareText(a.data.name, b.data.name)
+		|| compareText(a.data.id, b.data.id);
+}
+
+function compareText(a, b) {
+	if (a === b) return 0;
+	return a > b ? 1 : -1;
 }
 
 /**
@@ -108,38 +123,20 @@ export const NftManager = {
 	/**
 	 * Handle owned NFT info response
 	 */
-	onGotOwnedNftInfo(nftInfos, message) {
-		if (!nftInfos || nftInfos.length === 0) return;
+	onGotOwnedNftInfo(nftInfos) {
+		nftInfos.sort(compareNfts);
 
-		nftInfos.sort((a, b) => a.data.isBurned === 't' ? 1 : -1);
-		nftInfos.sort((a, b) => {
-			if (a.data.isBurned !== 't' || b.data.isBurned !== 't') return 0;
-			return a.data.name > b.data.name ? 1 : -1;
-		});
-		nftInfos.sort((a, b) => {
-			if (a.data.isBurned === 't' || b.data.isBurned === 't') return 0;
-			return a.data.name > b.data.name ? 1 : -1;
-		});
-
-		const html = {};
+		const rows = {};
 		const assetTypeTabs = this.getAssetTypeTabs('owned');
 		const assetTypeCounts = createAssetTypeCounts(assetTypeTabs);
 		AddressState.nftsCount = 0;
-		html['token'] = '';
-		html[NFT_TYPE.Image] = '';
-		html[NFT_TYPE.Audio] = '';
-		html[NFT_TYPE.Video] = '';
-		html[NFT_TYPE.ArtCollection] = '';
-		html[NFT_TYPE.FileAttachment] = '';
-		html[NFT_TYPE.MembershipToken] = '';
+		assetTypeTabs.forEach(config => { rows[config.type] = []; });
 
-		nftInfos.forEach((nft, i) => {
+		nftInfos.forEach(nft => {
 			if (!nft.isNft) return;
 
 			let imgSrc = '';
 			let cSrc = '';
-			let nftHolderId = '';
-			let nftContentHolderId = '';
 
 			switch (nft.type) {
 				case NFT_TYPE.Image:
@@ -149,59 +146,44 @@ export const NftManager = {
 					if (nft.cachedurl) cSrc = nft.cachedurl;
 					if (nft.data.nsfw) cSrc = '';
 					imgSrc = './images/nft-image.png';
-					nftHolderId = '#nftImagesHolder';
-					nftContentHolderId = '#nftImagesContentHolder';
 					break;
 				case NFT_TYPE.Audio:
 					imgSrc = './images/nft-audio.png';
-					nftHolderId = '#nftAudioHolder';
-					nftContentHolderId = '#nftAudioContentHolder';
 					break;
 				case NFT_TYPE.Video:
 					imgSrc = './images/nft-video.png';
-					nftHolderId = '#nftVideoHolder';
-					nftContentHolderId = '#nftVideoContentHolder';
 					break;
 				case NFT_TYPE.ArtCollection:
 					imgSrc = './images/nft-artcollection.png';
-					nftHolderId = '#nftArtCollectionHolder';
-					nftContentHolderId = '#nftArtCollectionContentHolder';
 					break;
 				case NFT_TYPE.FileAttachment:
 					imgSrc = './images/nft-file.png';
-					nftHolderId = '#nftFileHolder';
-					nftContentHolderId = '#nftFileContentHolder';
 					break;
 				case NFT_TYPE.MembershipToken:
 					imgSrc = './images/nft-membership.png';
-					nftHolderId = '#nftMembershipHolder';
-					nftContentHolderId = '#nftMembershipContentHolder';
 					break;
 			}
 
 			const assetTypeConfig = assetTypeTabs.find(config => config.type === nft.type);
-			if (!assetTypeConfig || !nftHolderId || !nftContentHolderId) return;
+			if (!assetTypeConfig) return;
 
-			html[nft.type] += '<a href="' + getTokenUrl(nft.data.id) + '" data-token-id="' + nft.data.id + '"><div class="card m-1" style="width: 100px;"><div class="cardImgHolder"><img onload="onNftImageLoaded(this, \'nft-img-owned\')" onerror="onNftImageLoaded(this, \'nft-img-owned\')" csrc="' + cSrc + '" src="' + imgSrc + '" class="nft-img-owned card-img-top p-4"></div><div class="card-body p-2"><p class="card-text">' + nft.data.name + '</p></div></div></a>';
+			rows[nft.type].push({
+				key: nft.data.id,
+				html: '<a href="' + getTokenUrl(nft.data.id) + '" data-token-id="' + nft.data.id + '"><div class="card m-1" style="width: 100px;"><div class="cardImgHolder"><img onload="onNftImageLoaded(this, \'nft-img-owned\')" onerror="onNftImageLoaded(this, \'nft-img-owned\')" csrc="' + cSrc + '" src="' + imgSrc + '" class="nft-img-owned card-img-top p-4"></div><div class="card-body p-2"><p class="card-text">' + nft.data.name + '</p></div></div></a>'
+			});
 
 			assetTypeCounts[assetTypeConfig.key]++;
 			AddressState.nftsCount++;
 		});
 
-		if (AddressState.nftsCount > 0) {
-			$('#nftImagesContentHolder').html(html[NFT_TYPE.Image]);
-			$('#nftAudioContentHolder').html(html[NFT_TYPE.Audio]);
-			$('#nftVideoContentHolder').html(html[NFT_TYPE.Video]);
-			$('#nftArtCollectionContentHolder').html(html[NFT_TYPE.ArtCollection]);
-			$('#nftFileContentHolder').html(html[NFT_TYPE.FileAttachment]);
-			$('#nftMembershipContentHolder').html(html[NFT_TYPE.MembershipToken]);
+		assetTypeTabs.forEach(config => {
+			drawRows(document.querySelector(config.panel.replace('Holder', 'ContentHolder')), rows[config.type]);
+		});
 
-			this.updateAssetTypeTabs('owned', assetTypeCounts);
-			$('#nftsHolder').show();
-			$('#nftsTitle').html('<strong>Owned NFTs</strong> (' + AddressState.nftsCount + ') ');
-			if (typeof window.setAddressSectionTabAvailable === 'function') {
-				window.setAddressSectionTabAvailable('ownedNfts', AddressState.nftsCount);
-			}
+		this.updateAssetTypeTabs('owned', assetTypeCounts);
+		$('#nftsTitle').html('<strong>Owned NFTs</strong> (' + AddressState.nftsCount + ') ');
+		if (typeof window.setAddressSectionTabAvailable === 'function') {
+			window.setAddressSectionTabAvailable('ownedNfts', AddressState.nftsCount);
 		}
 
 		if (AddressState.ownedNftsShown) {
@@ -268,15 +250,7 @@ export const NftManager = {
 	onGotIssuedNftInfo(nftInfos, message) {
 		if (!nftInfos || nftInfos.length === 0) return;
 
-		nftInfos.sort((a, b) => a.data.isBurned === 't' ? 1 : -1);
-		nftInfos.sort((a, b) => {
-			if (a.data.isBurned !== 't' || b.data.isBurned !== 't') return 0;
-			return a.data.name > b.data.name ? 1 : -1;
-		});
-		nftInfos.sort((a, b) => {
-			if (a.data.isBurned === 't' || b.data.isBurned === 't') return 0;
-			return a.data.name > b.data.name ? 1 : -1;
-		});
+		nftInfos.sort(compareNfts);
 
 		const html = {};
 		const assetTypeTabs = this.getAssetTypeTabs('issued');
@@ -373,5 +347,5 @@ window.onNftImageLoaded = (element, type) => NftManager.onNftImageLoaded(element
 window.showAddressAssetTypeTab = (e, group, key) => NftManager.showAssetTypeTab(e, group, key);
 
 // Make available for callbacks from common modules
-window.onGotOwnedNftInfo = (nfts, msg) => NftManager.onGotOwnedNftInfo(nfts, msg);
+window.onGotOwnedNftInfo = (nfts) => NftManager.onGotOwnedNftInfo(nfts);
 window.onGotIssuedNftInfo = (nfts, msg) => NftManager.onGotIssuedNftInfo(nfts, msg);

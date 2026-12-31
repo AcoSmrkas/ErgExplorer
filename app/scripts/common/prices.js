@@ -46,8 +46,13 @@ function getPrices(callback, force = false) {
     return;
   }
 
-  // Get ERG price
-  $.get('https://api.ergexplorer.com/tokens/getErgPrice', data => {
+  // Get ERG price. Pages wait for the prices before they draw, so a server that doesn't answer has a limit.
+  $.ajax({ url: 'https://api.ergexplorer.com/tokens/getErgPrice', timeout: 6000 }).done(data => {
+    if (!data || !data.items || !data.items[0]) {
+      handleError(cache);
+      return;
+    }
+
     const ergPrice = data.items[0].value;
     prices['ERG'] = ergPrice;
     pricesNames['ERG'] = ergPrice;

@@ -1,3 +1,5 @@
+import { createTxList } from './tx-list.js?v=1';
+
 // Centralized state management for address page
 export const AddressState = {
 	// Address info
@@ -8,13 +10,11 @@ export const AddressState = {
 	// Transaction data
 	mempoolData: undefined,
 	transactionsData: undefined,
-	mempoolRequestDone: false,
-	transactionsRequestDone: false,
+	// The first page's rows from one refresh to the next (tx-list.js)
+	txList: createTxList(),
 
 	// Pending txs the user asked to be notified about: tx id -> { missing, missingSince } (pending-tracker.js)
 	trackedTxs: new Map(),
-	// Watched txs found in a block, kept off the Pending rows while a mempool still lists them
-	confirmedTxIds: new Set(),
 
 	// NFT data
 	nftsCount: 0,
@@ -30,8 +30,6 @@ export const AddressState = {
 
 	// Transaction display
 	totalTransactions: 0,
-	formattedResult: '',
-	printed: false,
 	printedAddressSummary: false,
 	printedUnspentBoxes: false,
 
@@ -62,10 +60,8 @@ export const AddressState = {
 		this.checkedUser = false;
 		this.mempoolData = undefined;
 		this.transactionsData = undefined;
-		this.mempoolRequestDone = false;
-		this.transactionsRequestDone = false;
+		this.txList = createTxList();
 		this.trackedTxs = new Map();
-		this.confirmedTxIds = new Set();
 		this.nftsCount = 0;
 		this.issuedNftsCount = 0;
 		this.loadingOwnedNfts = false;
@@ -75,7 +71,6 @@ export const AddressState = {
 		this.tokensArray = [];
 		this.lpTokenValues = {};
 		this.totalTransactions = 0;
-		this.printed = false;
 		this.printedAddressSummary = false;
 		this.printedUnspentBoxes = false;
 		this.unspentBoxesCount = 0;

@@ -1,4 +1,5 @@
 import { AddressState } from './state.js';
+import { compareNewestFirst } from './tx-list.js?v=1';
 
 // How long a source gets before the next one is asked too. Warm, the explorer answers in
 // 0.1-1 s; cold, a busy address took api.ergoplatform 1-9 s.
@@ -11,9 +12,11 @@ const DATA_FETCH_TIMEOUT_MS = 15000;
 // api.ergoplatform's mempool-by-address took 6.8 s and 11.8 s on cold addresses (2026-10-28)
 // while our node's answered in 0.65 s. See fetchMempool.
 const MEMPOOL_EXTRA_WAIT_MS = 1500;
-// Recent txs scanned for tokens this address minted into another address (findMintedTokenIds).
-// One gateway request; older mints like that are not found. Lite scans up to 500.
-const MINT_SCAN_TXS = 100;
+// The page draws once the scam list has answered or failed, so it gets no longer than this.
+const SCAM_LIST_TIMEOUT_MS = 6000;
+// Latest boxes looked through for tokens this address minted into another one (getSpentBoxIds).
+// Older mints like that are not found.
+const MINT_SCAN_BOXES = 200;
 // Indexed nodes behind our gateway: same /blockchain/balance as the explorer's balance/total
 // (ERG, token ids, amounts and decimals matched on a 2,236-token address), and often faster when
 // that is cold. Not node.sigmaspace.io directly: its index kept 193 spent boxes of one tx
@@ -145,9 +148,7 @@ function withRealAddresses(data) {
  */
 function newestFirst(data) {
 	if (data && Array.isArray(data.items)) {
-		data.items.sort((a, b) =>
-			(Number(b.inclusionHeight) || 0) - (Number(a.inclusionHeight) || 0)
-			|| (Number(b.index) || 0) - (Number(a.index) || 0));
+		data.items.sort(compareNewestFirst);
 	}
 
 	return data;
@@ -191,9 +192,9 @@ export const ApiClient = {
 	 */
 	getScamList() {
 		return new Promise((resolve, reject) => {
-			$.get(ERGEXPLORER_API_HOST + 'tokens/getScam',
-				(data) => resolve(data.items.map(t => t.tokenId))
-			).fail(() => reject(new Error('Failed to fetch scam list')));
+			$.ajax({ url: ERGEXPLORER_API_HOST + 'tokens/getScam', timeout: SCAM_LIST_TIMEOUT_MS })
+				.done((data) => resolve(((data && data.items) || []).map(t => t.tokenId)))
+				.fail(() => reject(new Error('Failed to fetch scam list')));
 		});
 	},
 
@@ -210,7 +211,7 @@ export const ApiClient = {
 	},
 
 	/**
-	 * The API's data for these token ids
+	 * The API's data for these token ids. An id that is no token is left out of the answer.
 	 */
 	getTokensById(tokenIds) {
 		return new Promise((resolve, reject) => {
@@ -221,38 +222,24 @@ export const ApiClient = {
 	},
 
 	/**
-	 * Tokens minted in this address's last MINT_SCAN_TXS txs: a tx whose first input is this
-	 * address's box mints the token with that box's id (EIP-4), wherever the token goes. Lite
-	 * counts issued assets this way; the API files a token under the address that received it,
-	 * so one minted straight into another wallet (a Lithos pool's provision NFT) was missing.
+	 * Ids of this address's latest boxes that were spent. A new token takes the id of the first box its
+	 * tx spends (EIP-4), so every token minted from here has one of these ids, wherever it went. The API
+	 * files a token under the address that received it, so one minted straight into another wallet (a
+	 * Lithos pool's provision NFT) is not in getIssuedTokens. Asked for boxes, not txs: 100 txs of a
+	 * wallet that was in large airdrops are over 20 MB, which the gateway gives up on.
 	 */
-	async findMintedTokenIds() {
+	async getSpentBoxIds() {
 		if (networkType === 'testnet') return [];
 
-		const address = AddressState.walletAddress;
 		const page = await fetchWithTimeout(
-			INDEXED_NODE_HOST + 'blockchain/transaction/byAddress?offset=0&limit=' + MINT_SCAN_TXS + '&sortDirection=desc',
+			INDEXED_NODE_HOST + 'blockchain/box/byAddress?offset=0&limit=' + MINT_SCAN_BOXES,
 			DATA_FETCH_TIMEOUT_MS,
 			readItemsBigJson,
 			// text/plain keeps it a simple request: no CORS preflight
-			{ method: 'POST', body: address, headers: { 'Content-Type': 'text/plain' } }
+			{ method: 'POST', body: AddressState.walletAddress, headers: { 'Content-Type': 'text/plain' } }
 		);
 
-		const ids = [];
-		for (const tx of page.items) {
-			const first = tx.inputs && tx.inputs[0];
-			if (!first || getBoxAddress(first) !== address) continue;
-
-			for (const output of tx.outputs || []) {
-				for (const asset of output.assets || []) {
-					if (asset.tokenId === first.boxId && !ids.includes(asset.tokenId)) {
-						ids.push(asset.tokenId);
-					}
-				}
-			}
-		}
-
-		return ids;
+		return page.items.filter(box => box.spentTransactionId).map(box => box.boxId);
 	},
 
 	/**
@@ -406,9 +393,7 @@ export const ApiClient = {
 			data = { items: [], total: 0 };
 		}
 
-		AddressState.mempoolData = withRealAddresses(data);
-
-		return data;
+		return withRealAddresses(data);
 	},
 
 	/**
@@ -420,18 +405,16 @@ export const ApiClient = {
 			? [API_HOST + 'api/v1/transactions/' + txId]
 			: [API_HOST_2 + 'transactions/' + txId, INDEXED_NODE_HOST + 'blockchain/transaction/byId/' + txId];
 
-		const results = await Promise.allSettled(urls.map(url =>
+		// The first index that has it in a block. Of the node's copy only id, blockId, inclusionHeight,
+		// timestamp and index are as in the explorer's, which is all that tx-list.js and pending-tracker.js read.
+		return Promise.any(urls.map(url =>
 			fetchWithTimeout(url, DATA_FETCH_TIMEOUT_MS, async (response) => {
-				return response.ok ? response.json() : null;
+				const tx = response.ok ? await response.json() : null;
+				// The id check guards against an error body with HTTP 200
+				if (!tx || tx.id !== txId || !tx.blockId) throw new Error('Not in a block here: ' + txId);
+				return tx;
 			})
-		));
-
-		// The node's copy has only id, blockId and inclusionHeight in common with the explorer's,
-		// which is all the tracker reads. The id check guards against an error body with HTTP 200.
-		const found = results.find(result => result.status === 'fulfilled' && result.value &&
-			result.value.id === txId && result.value.blockId);
-
-		return found ? found.value : null;
+		)).catch(() => null);
 	},
 
 	/**
@@ -444,11 +427,7 @@ export const ApiClient = {
 
 	async _fetchTransactionsData() {
 		try {
-			const data = await fetchFirst(this._txsSources(), TX_FETCH_TIMEOUT_MS);
-
-			AddressState.transactionsData = withRealAddresses(newestFirst(data));
-
-			return data;
+			return withRealAddresses(newestFirst(await fetchFirst(this._txsSources(), TX_FETCH_TIMEOUT_MS)));
 		} catch (error) {
 			console.error('Transactions fetch failed:', error);
 			throw error;

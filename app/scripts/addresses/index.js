@@ -4,16 +4,20 @@
  */
 
 import { AddressState } from './state.js';
-import { ApiClient } from './api-client.js?v=62';
-import { BalanceSummary } from './balance-summary.js?v=79';
-import { AddressDetails } from './address-details.js?v=74';
-import { TransactionFormatter } from './transaction-formatter.js?v=93';
+import { ApiClient } from './api-client.js?v=63';
+import { BalanceSummary } from './balance-summary.js?v=80';
+import { AddressDetails } from './address-details.js?v=75';
+import { TransactionFormatter } from './transaction-formatter.js?v=94';
 import { UIControllers } from './ui-controllers.js?v=65';
-import { PendingTracker } from './pending-tracker.js?v=13';
-import { NftManager } from './nft-manager.js?v=1';
+import { PendingTracker } from './pending-tracker.js?v=14';
+import { NftManager } from './nft-manager.js?v=2';
 import { MiningPanel } from './mining.js?v=1';
 import { StorageRentNotice } from './storage-rent.js?v=1';
 import { getTxType, isWalletAddress, getTxInOutType, analyzeTransfers } from './transaction-analyzer.js?v=13';
+import { drawRows } from './draw-rows.js?v=1';
+
+// A tx that left the mempool is looked up before the list is drawn, which waits no longer than this for it
+const TX_LOOKUP_WAIT_MS = 4000;
 
 /**
  * Friendly addressbook URLs, e.g. /addresses/FAKU-Treasury -> the real address.
@@ -86,6 +90,9 @@ const ADDRESS_SECTION_TABS = {
 	}
 };
 let activeAddressSectionTab = null;
+// Loads of the tx list, counted so that an older one that answers late doesn't replace a newer one
+let txLoads = 0;
+let shownTxLoad = 0;
 
 // Initialize on document ready
 $(async function() {
@@ -170,25 +177,25 @@ async function initializeAddressPage() {
 }
 
 /**
- * Issued Assets: the API's list, plus tokens minted from this address's box in its recent txs
- * that the API files under the address that received them (findMintedTokenIds). Shown once,
- * when both have answered or failed.
+ * Issued Assets: the API's list, plus the tokens with the id of one of this address's boxes, which
+ * the API files under the address that received them (getSpentBoxIds). Shown once, when both have
+ * answered or failed.
  */
 async function loadIssuedAssets() {
-	const [listed, minted] = await Promise.allSettled([
+	const [listed, spent] = await Promise.allSettled([
 		ApiClient.getIssuedTokens(),
-		ApiClient.findMintedTokenIds()
+		ApiClient.getSpentBoxIds()
 	]);
 	if (listed.status === 'rejected') console.warn(listed.reason);
-	if (minted.status === 'rejected') console.warn(minted.reason);
+	if (spent.status === 'rejected') console.warn(spent.reason);
 
 	const items = listed.status === 'fulfilled' ? listed.value : [];
 	const known = new Set(items.map(token => token.id));
-	const missing = minted.status === 'fulfilled' ? minted.value.filter(id => !known.has(id)) : [];
+	const boxIds = spent.status === 'fulfilled' ? spent.value.filter(id => !known.has(id)) : [];
 
-	if (missing.length > 0) {
+	if (boxIds.length > 0) {
 		try {
-			items.push(...await ApiClient.getTokensById(missing));
+			items.push(...await ApiClient.getTokensById(boxIds));
 		} catch (error) {
 			console.warn(error);
 		}
@@ -244,6 +251,7 @@ async function printTransactions() {
 
 	// showTxPage can move to another page before this one answers, which then isn't shown
 	const pageOffset = offset;
+	const load = ++txLoads;
 
 	try {
 		const [mempoolData, transactionsData] = await Promise.all([
@@ -252,16 +260,41 @@ async function printTransactions() {
 		]);
 		if (offset !== pageOffset) return true;
 
-		AddressState.mempoolData = mempoolData;
-		AddressState.transactionsData = transactionsData;
-		AddressState.mempoolRequestDone = true;
-		AddressState.transactionsRequestDone = true;
-		onMempoolAndTransactionsDataFetched();
+		const list = await mergeTransactions(mempoolData.items, transactionsData);
+		if (offset !== pageOffset || load < shownTxLoad) return true;
+
+		shownTxLoad = load;
+		AddressState.mempoolData = { items: list.pending, total: list.pending.length };
+		AddressState.transactionsData = Object.assign({}, transactionsData, { items: list.confirmed });
+		showTransactions(list);
 		return true;
 	} catch (error) {
 		console.error('Failed to fetch transactions:', error);
 		return false;
 	}
+}
+
+/**
+ * What the list shows of these two answers: { pending, confirmed, total }. On the first page nothing
+ * goes missing between them (tx-list.js).
+ */
+async function mergeTransactions(mempool, transactionsData) {
+	const history = transactionsData.items;
+	const historyTotal = Number(transactionsData.total) || 0;
+
+	if (!isFirstPage()) return { pending: [], confirmed: history, total: historyTotal };
+
+	return AddressState.txList.update({
+		mempool,
+		history,
+		historyTotal,
+		pageSize: ITEMS_PER_PAGE,
+		now: Date.now(),
+		findInBlock: txId => Promise.race([
+			ApiClient.getConfirmedTransaction(txId),
+			new Promise(resolve => setTimeout(resolve, TX_LOOKUP_WAIT_MS, null))
+		])
+	});
 }
 
 /**
@@ -282,7 +315,6 @@ async function showTxPage(pageOffset, addToHistory = true) {
 
 	$('#txView').addClass('tx-page-loading');
 	AddressState.getTxData = false;
-	AddressState.printed = false;
 
 	const shown = await printTransactions();
 	if (offset !== pageOffset) return;
@@ -345,13 +377,11 @@ async function printUnspentBoxes(force = false) {
 }
 
 function renderUnspentBoxes(data) {
-	let html = '';
-	data.items.forEach(box => {
-		html += formatBox(box, false, true).replace('row', 'col-12 col-md-6 ps-0 pe-0');
-	});
-
 	AddressState.unspentBoxesCount = data.total;
-	$('#unspentBoxesHolder').html(html);
+	drawRows(document.getElementById('unspentBoxesHolder'), data.items.map(box => ({
+		key: box.boxId,
+		html: formatBox(box, false, true).replace('row', 'col-12 col-md-6 ps-0 pe-0')
+	})));
 	$('#unspentBoxesHeading').html('<strong>Unspent Boxes</strong> (' + AddressState.unspentBoxesCount + ') ');
 	setAddressSectionTabAvailable('unspentBoxes', AddressState.unspentBoxesCount);
 	renderUnspentBoxesPagination();
@@ -464,23 +494,21 @@ function syncAddressSectionTabs() {
 	Object.keys(ADDRESS_SECTION_TABS).forEach(section => {
 		const tabConfig = ADDRESS_SECTION_TABS[section];
 		const isActive = activeAddressSectionTab === section;
+		// The open panel is not hidden in between: that would scroll it back on every refresh
+		const isShown = isActive && isAddressSectionTabAvailable(section);
 
 		$(tabConfig.tab)
 			.toggleClass('active', isActive)
 			.attr('aria-selected', isActive ? 'true' : 'false');
-		$(tabConfig.holder).hide();
-		$(tabConfig.panel).hide();
+		$(tabConfig.holder).toggle(isShown);
+		$(tabConfig.panel).toggle(isShown);
 	});
 
-	$('#unspentBoxesPagination').hide();
+	if (activeAddressSectionTab !== 'unspentBoxes') $('#unspentBoxesPagination').hide();
 	AddressState.ownedNftsShown = false;
 	AddressState.issuedNftsShown = false;
 
 	if (!activeAddressSectionTab || !isAddressSectionTabAvailable(activeAddressSectionTab)) return;
-
-	const tabConfig = ADDRESS_SECTION_TABS[activeAddressSectionTab];
-	$(tabConfig.holder).show();
-	$(tabConfig.panel).show();
 
 	if (activeAddressSectionTab === 'ownedNfts') {
 		AddressState.ownedNftsShown = true;
@@ -502,55 +530,29 @@ function syncAddressSectionTabs() {
 }
 
 /**
- * Called when mempool and transactions are both fetched
+ * Show the tx list ({ pending, confirmed, total }, see mergeTransactions)
  */
-function onMempoolAndTransactionsDataFetched() {
-	if (!AddressState.mempoolRequestDone || !AddressState.transactionsRequestDone) {
-		return;
-	}
-
-	if (AddressState.printed) return;
-
+function showTransactions(list) {
 	AddressDetails.printAddressDetails();
 
-	// A mempool source can still list a tx for a while after it confirms; show it once, as confirmed.
-	// The tracker may already know that from the tx's own lookup, before this page of history has it.
-	if (AddressState.mempoolData && AddressState.transactionsData && Array.isArray(AddressState.transactionsData.items)) {
-		const confirmedIds = new Set(AddressState.transactionsData.items.map(tx => tx.id));
-		const pending = AddressState.mempoolData.items.filter(tx => !confirmedIds.has(tx.id) && !AddressState.confirmedTxIds.has(tx.id));
-		AddressState.mempoolData = { items: pending, total: pending.length };
-	}
-
-	let html = '';
-	const mempoolCount = AddressState.mempoolData && AddressState.mempoolData.items ? AddressState.mempoolData.items.length : 0;
-
-	html += TransactionFormatter.formatTransactions(AddressState.mempoolData, true, AddressState.walletAddress, networkType, 0);
-	html += TransactionFormatter.formatTransactions(AddressState.transactionsData, false, AddressState.walletAddress, networkType, mempoolCount);
-
-	let updateHtml = false;
-	if (AddressState.formattedResult === '' || AddressState.formattedResult !== html) {
-		AddressState.formattedResult = html;
-		updateHtml = true;
-	}
+	const rows = [
+		...TransactionFormatter.formatTransactions(list.pending, true, AddressState.walletAddress, networkType),
+		...TransactionFormatter.formatTransactions(list.confirmed, false, AddressState.walletAddress, networkType)
+	];
 
 	if (typeof setupPagination === 'function') {
 		setupPagination(AddressState.transactionsData.total);
 	}
 
-	// Calculate total from API response totals
-	const totalTxCount = (AddressState.mempoolData?.total || 0) + (AddressState.transactionsData?.total || 0);
-	AddressState.totalTransactions = totalTxCount;
+	AddressState.totalTransactions = list.total;
 	$('#totalTransactions')
-		.html('<strong>' + totalTxCount.toLocaleString('en-US') + '</strong> ' + (totalTxCount === 1 ? 'tx' : 'txs'))
-		.toggle(totalTxCount > 0);
+		.html('<strong>' + list.total.toLocaleString('en-US') + '</strong> ' + (list.total === 1 ? 'tx' : 'txs'))
+		.toggle(list.total > 0);
 
 	if (AddressState.totalTransactions > 0) {
-		// The 60s refresh mostly finds nothing new: leave the rows (and any open token popup or
-		// scrolled Value cell) alone then.
-		if (updateHtml) {
-			$('#transactionsTableBody').html(html);
-		}
+		drawRows(document.getElementById('transactionsTableBody'), rows);
 		$('#txView').show();
+		$('#loadError').hide();
 	} else {
 		showLoadError('No transactions.');
 	}
@@ -561,9 +563,7 @@ function onMempoolAndTransactionsDataFetched() {
 		getAddressesInfo();
 	}
 
-	PendingTracker.onPendingTxsRendered(AddressState.mempoolData.items.map(tx => tx.id));
-
-	AddressState.printed = true;
+	PendingTracker.onPendingTxsRendered(list.pending.map(tx => tx.id));
 }
 
 /**
@@ -572,9 +572,6 @@ function onMempoolAndTransactionsDataFetched() {
 function refreshData() {
 	AddressState.printedUnspentBoxes = false;
 	AddressState.printedAddressSummary = false;
-	AddressState.mempoolRequestDone = false;
-	AddressState.transactionsRequestDone = false;
-	AddressState.printed = false;
 	AddressState.getTxData = false;
 	AddressState.totalTransactions = 0;
 	AddressState.firstTime = false;

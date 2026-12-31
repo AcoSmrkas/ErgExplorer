@@ -6,15 +6,16 @@ const boxScriptsLoaded = typeof appendBoxScript == 'function';
 $(function() {
 	boxId = getWalletAddressFromUrl();
 
-	getTokenIcons(onGotPrices);
-	getPrices(onGotPrices);
+	// Both answer on failure too: the box is worth showing without icons or prices
+	Promise.all([
+		new Promise(resolve => getTokenIcons(resolve)),
+		new Promise(resolve => getPrices(resolve))
+	]).then(loadBox);
 
 	setDocumentTitle(boxId);
 });
 
-function onGotPrices() {
-	if (!gotTokenIcons || !gotPrices) return;
-
+function loadBox() {
 	// Neither explorer API serves the genesis boxes by id. genesis.js is missing when a browser pairs
 	// this script with an older cached copy of the page.
 	const genesisBox = typeof getGenesisBox == 'function' ? getGenesisBox(boxId) : null;
