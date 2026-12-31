@@ -15,6 +15,10 @@ const MEW_NAMES_HOST = 'https://names.mewfinance.com/';
 var SOCKET_URL = 'https://socket.ergexplorer.com';
 // Pending txs as our own node sees them (mainnet only; null on testnet).
 var MEMPOOL_API_HOST = 'https://socket.ergexplorer.com/api/v1/mempool/';
+// sigmaspace has been down since 2026-12-26. It is asked last, so it costs nothing (mainnet only).
+// Its addresses are only here; empty leaves it out.
+var SIGMASPACE_API_HOST = 'https://api.sigmaspace.io/api/v1/';
+var SIGMASPACE_GQL_HOST = 'https://explore.sigmaspace.io/api/graphql';
 
 const ERG_DECIMALS = 9;
 const IS_DEV_ENVIRONMENT = window.location.host == 'localhost:9004';

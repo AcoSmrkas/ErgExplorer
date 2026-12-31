@@ -4,12 +4,12 @@
  */
 
 import { AddressState } from './state.js';
-import { ApiClient } from './api-client.js?v=63';
-import { BalanceSummary } from './balance-summary.js?v=80';
-import { AddressDetails } from './address-details.js?v=75';
-import { TransactionFormatter } from './transaction-formatter.js?v=94';
+import { ApiClient } from './api-client.js?v=64';
+import { BalanceSummary } from './balance-summary.js?v=81';
+import { AddressDetails } from './address-details.js?v=76';
+import { TransactionFormatter } from './transaction-formatter.js?v=95';
 import { UIControllers } from './ui-controllers.js?v=65';
-import { PendingTracker } from './pending-tracker.js?v=14';
+import { PendingTracker } from './pending-tracker.js?v=15';
 import { NftManager } from './nft-manager.js?v=2';
 import { MiningPanel } from './mining.js?v=1';
 import { StorageRentNotice } from './storage-rent.js?v=1';

@@ -25,8 +25,8 @@ const MINT_SCAN_BOXES = 200;
 const INDEXED_NODE_HOST = 'https://chain.mewfinance.com/';
 // The explorer API through our gateway, which moves on to another explorer when one fails
 const GATEWAY_EXPLORER_HOST = INDEXED_NODE_HOST + 'explorer/api/v1/';
-// sigmaspace is shutting down: asked last, so once it is gone it costs nothing (see fetchFirst)
-const SIGMASPACE_EXPLORER_HOST = 'https://api.sigmaspace.io/api/v1/';
+// sigmaspace, asked last (see fetchFirst). A cached config.js from before 2026-12-31 has no address for it.
+const SIGMASPACE_HOSTS = typeof SIGMASPACE_API_HOST !== 'undefined' && SIGMASPACE_API_HOST ? [SIGMASPACE_API_HOST] : [];
 
 /**
  * Fetch with an abort-based timeout that also covers reading the response body, so a host
@@ -276,7 +276,7 @@ export const ApiClient = {
 			return [API_HOST + 'api/v1/' + path];
 		}
 
-		return [GATEWAY_EXPLORER_HOST + path, API_HOST_2 + path, SIGMASPACE_EXPLORER_HOST + path];
+		return [GATEWAY_EXPLORER_HOST, API_HOST_2, ...SIGMASPACE_HOSTS].map(host => host + path);
 	},
 
 	/**
@@ -299,8 +299,7 @@ export const ApiClient = {
 				init: { method: 'POST', body: AddressState.walletAddress, headers: { 'Content-Type': 'text/plain' } },
 				read: readNodeTxs
 			},
-			{ url: API_HOST_2 + path, read: readItemsBigJson },
-			{ url: SIGMASPACE_EXPLORER_HOST + path, read: readItemsBigJson }
+			...[API_HOST_2, ...SIGMASPACE_HOSTS].map(host => ({ url: host + path, read: readItemsBigJson }))
 		];
 	},
 

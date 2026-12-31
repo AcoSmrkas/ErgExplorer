@@ -1,5 +1,5 @@
 import { AddressState } from './state.js';
-import { ApiClient } from './api-client.js?v=63';
+import { ApiClient } from './api-client.js?v=64';
 import { detectContractFromErgotree } from './transaction-analyzer.js?v=13';
 
 // The rich list page's ranking: ergo.watch's top holders plus the two emission contracts it leaves out
