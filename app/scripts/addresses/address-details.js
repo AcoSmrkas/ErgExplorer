@@ -1,6 +1,6 @@
 import { AddressState } from './state.js';
-import { ApiClient } from './api-client.js?v=61';
-import { detectContractFromErgotree } from './transaction-analyzer.js?v=9';
+import { ApiClient } from './api-client.js?v=64';
+import { detectContractFromErgotree } from './transaction-analyzer.js?v=13';
 
 // The rich list page's ranking: ergo.watch's top holders plus the two emission contracts it leaves out
 const RICH_LIST_URL = 'https://api.ergo.watch/lists/addresses/by/balance?limit=1000';
@@ -15,38 +15,67 @@ const RICH_LIST_CACHE_KEY = 'richListRanking';
 const RICH_LIST_CACHE_MS = 60 * 60 * 1000;
 
 export const AddressDetails = {
+	// What the name chips show, as JSON (_draw)
+	_drawn: null,
+
 	async printAddressDetails() {
-		this._reset();
 		this._showRichListRank();
 
 		try {
 			const data = await ApiClient.getAddressInfo();
 			if (data && data.total > 0 && data.items && data.items.length > 0) {
-				this._showVerifiedOwner(data.items[0]);
+				this._draw({ owner: data.items[0] });
 				return;
 			}
 		} catch (error) {
 			console.warn('Failed to fetch address details:', error);
+			// A refresh that fails leaves the chips as they are
+			if (this._drawn) return;
 		}
 
-		this._showDetectedContractName();
+		const contractName = this._detectContractName();
+		// The names take a moment longer the first time
+		if (!this._drawn) this._draw({ contractName });
+
+		await loadMewNames();
+		this._draw({ contractName, names: getMewNames(AddressState.walletAddress) });
+	},
+
+	/**
+	 * Draw the name chips, unless they show this already: a refresh mostly finds nothing new, and
+	 * drawing them again would blink and close an open list of names.
+	 */
+	_draw(details) {
+		const drawn = JSON.stringify(details);
+		if (drawn === this._drawn) return;
+		this._drawn = drawn;
+
+		this._reset();
+		if (details.owner) this._showVerifiedOwner(details.owner);
+		if (details.contractName) this._showContractName(details.contractName);
+		if (details.names && details.names.length > 0) this._showMewNames(details.names);
+		this._showHolderIfNeeded();
 	},
 
 	_reset() {
 		$('#verifiedOwner').empty();
 		$('#addressName').empty();
+		$('#otherNames').empty();
 		$('#verifiedOwnerHolder').attr('class', 'address-detail-chip address-detail-owner');
 		$('#verifiedOwnerHolder').hide();
 		$('#addressNameHolder').hide();
-		$('#richListHolder').hide();
-		$('#addressDetailsHolder').hide();
 	},
 
 	async _showRichListRank() {
-		const address = AddressState.walletAddress;
 		const ranking = await this._getRichListRanking();
-		const rank = ranking.indexOf(address) + 1;
-		if (rank < 1 || address !== AddressState.walletAddress) return;
+		if (ranking.length === 0) return;
+
+		const rank = ranking.indexOf(AddressState.walletAddress) + 1;
+		if (rank < 1) {
+			$('#richListHolder').hide();
+			this._showHolderIfNeeded();
+			return;
+		}
 
 		const pageOffset = Math.floor((rank - 1) / RICH_LIST_PAGE_SIZE) * RICH_LIST_PAGE_SIZE;
 		$('#richListHolder')
@@ -93,8 +122,6 @@ export const AddressDetails = {
 	},
 
 	_showVerifiedOwner(addressInfo) {
-		if (!addressInfo) return;
-
 		const ownerName = addressInfo.name || '';
 		const ownerType = addressInfo.type || '';
 		const ownerUrl = addressInfo.url || '';
@@ -139,17 +166,55 @@ export const AddressDetails = {
 			$('#addressName').text(addressType);
 			$('#addressNameHolder').show();
 		}
-
-		this._showHolderIfNeeded();
 	},
 
-	_showDetectedContractName() {
-		const contractName = this._detectContractName();
-		if (!contractName) return;
+	_showMewNames(names) {
+		// A name from the URL counts only when the address holds it: anyone can write a link
+		const searched = this._getNameFromUrl();
+		const name = names.includes(searched) ? searched : names[0];
 
+		this._mewNameLink(name)
+			.attr('title', 'Mew Name held by this address')
+			.appendTo($('#addressName').empty());
+		this._showOtherNames(names.filter(other => other !== name));
+		$('#addressNameHolder').show();
+	},
+
+	_getNameFromUrl() {
+		try {
+			return decodeURIComponent(params['name'] || '');
+		} catch (error) {
+			return '';
+		}
+	},
+
+	// Not MEW_NAMES_HOST/<name>: that one forwards to the website the name's owner set
+	_mewNameLink(name) {
+		return $('<a>')
+			.attr('href', MEW_NAMES_HOST + '?name=' + encodeURIComponent(name))
+			.attr('target', '_blank')
+			.attr('rel', 'noopener')
+			.text(name);
+	},
+
+	_showOtherNames(names) {
+		const holder = $('#otherNames').empty();
+		if (names.length === 0) return;
+
+		const label = names.length + ' more ' + (names.length === 1 ? 'name' : 'names') + ' held by this address';
+		$('<button type="button" data-bs-toggle="dropdown" aria-expanded="false">')
+			.attr('title', label)
+			.attr('aria-label', label)
+			.text('+' + names.length)
+			.appendTo(holder);
+		$('<ul class="dropdown-menu">')
+			.append(names.map(name => $('<li>').append(this._mewNameLink(name).addClass('dropdown-item'))))
+			.appendTo(holder);
+	},
+
+	_showContractName(contractName) {
 		$('#addressName').text(contractName);
 		$('#addressNameHolder').show();
-		this._showHolderIfNeeded();
 	},
 
 	_detectContractName() {

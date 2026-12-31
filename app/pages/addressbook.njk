@@ -2,7 +2,7 @@
 
 {% block styles %}
 	<!-- build:css styles/addressbook.css -->
-		<link rel="stylesheet" href="styles/addressbook.css?v=1">
+		<link rel="stylesheet" href="styles/addressbook.css?v=2">
 	<!-- endbuild -->
 {% endblock %}
 
@@ -33,7 +33,7 @@
 						<option value="nameAsc">Alphabetical: A to Z</option>
 						<option value="nameDesc">Alphabetical: Z to A</option>
 					</select>
-					<label for="addressType" class="form-label">  Filter: </label>
+					<label for="addressType" class="form-label">Filter: </label>
 					<select id="addressType" class="form-select form-control" onchange="onAddressTypeChanged()">
 						<option value="all">All</option>
 						<option value="exchange">Exchange</option>
@@ -62,7 +62,7 @@
 {% endblock %}
 
 {% block scripts %}
-	<script src="./scripts/common/prices.js?v=44"></script>
+	<script src="./scripts/common/prices.js?v=45"></script>
 	<script src="./scripts/common/pagination.js?v=41"></script>
-	<script src="./scripts/addressbook.js?v=52"></script>
+	<script src="./scripts/addressbook.js?v=57"></script>
 {% endblock %}

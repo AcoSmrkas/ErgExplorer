@@ -3,6 +3,7 @@ var txId = '';
 // genesis.js comes with this page's current HTML. A browser still holding an older copy of the page
 // can pair it with this script, so without genesis.js everything genesis is skipped.
 const genesisLoaded = typeof getGenesisTx == 'function';
+const boxScriptsLoaded = typeof appendBoxScript == 'function';
 
 const treasuryOriginTx = '{"id":"e179f12156061c04d375f599bd8aea7ea5e704fab2d95300efb2d87460d60b83","blockId":"307a42f9811f03514a6296113f0f3932ea418974a1de279b321f346fe806bf5f","inclusionHeight":3850,"timestamp":1562142058940,"index":2,"globalIndex":3888,"numConfirmations":1067072,"inputs":[],"dataInputs":[],"outputs":[{"boxId":"8e130114a671171e566382911404a67fc37ccbfe637212eaab90037e19c3336c","transactionId":"e179f12156061c04d375f599bd8aea7ea5e704fab2d95300efb2d87460d60b83","blockId":"307a42f9811f03514a6296113f0f3932ea418974a1de279b321f346fe806bf5f","value":4330776400000000,"index":0,"globalIndex":7778,"creationHeight":5,"settlementHeight":3850,"ergoTree":"100e040004c094400580809cde91e7b0010580acc7f03704be944004808948058080c7b7e4992c0580b4c4c32104fe884804c0fd4f0580bcc1960b04befd4f05000400ea03d192c1b2a5730000958fa373019a73029c73037e997304a305958fa373059a73069c73077e997308a305958fa373099c730a7e99730ba305730cd193c2a7c2b2a5730d00d5040800","address":"4L1ktFSzm3SH1UioDuUf5hyaraHird4D2dEACwQ1qHGjSKtA6KaNvSzRCZXZGf9jkfNAEC1SrYaZmCuvb2BKiXk5zW9xuvrXFT7FdNe2KqbymiZvo5UQLAm5jQY8ZBRhTZ4AFtZa1UF5nd4aofwPiL7YkJuyiL5hDHMZL1ZnyL746tHmRYMjAhCgE7d698dRhkdSeVy","assets":[],"additionalRegisters":{"R4":{"serializedValue":"0e6f98040483030808cd039bb5fe52359a64c99a60fd944fc5e388cbdc4d37ff091cc841c3ee79060b864708cd031fb52cf6e805f80d97cde289f4f757d49accf0c83fb864b27d2cf982c37f9a8b08cd0352ac2a471339b0d23b3d2c5ce0db0e81c969f77891b9edf0bda7fd39a78184e7","sigmaType":"Coll[SByte]","renderedValue":"98040483030808cd039bb5fe52359a64c99a60fd944fc5e388cbdc4d37ff091cc841c3ee79060b864708cd031fb52cf6e805f80d97cde289f4f757d49accf0c83fb864b27d2cf982c37f9a8b08cd0352ac2a471339b0d23b3d2c5ce0db0e81c969f77891b9edf0bda7fd39a78184e7"}},"spentTransactionId":"6be0b3878681e211afbc255584692c7720f8df5058ca86c818a1da6dd0b277cf","mainChain":true},{"boxId":"eb73a48270b490529ccf052e70c667c4836a2799e65ab974eceda82df30b5438","transactionId":"e179f12156061c04d375f599bd8aea7ea5e704fab2d95300efb2d87460d60b83","blockId":"307a42f9811f03514a6296113f0f3932ea418974a1de279b321f346fe806bf5f","value":5000000000,"index":1,"globalIndex":7779,"creationHeight":5,"settlementHeight":3850,"ergoTree":"0008cd039bb5fe52359a64c99a60fd944fc5e388cbdc4d37ff091cc841c3ee79060b8647","address":"9heP7nBJRtSD9nEgJ4LSexPMtsoweLX8Gtp92LNLMcu2xdUp1EH","assets":[],"additionalRegisters":{},"spentTransactionId":"d6b0908e01371f93042158be18249130afcf2b74d9b99298ac63c5d37797ffed","mainChain":true},{"boxId":"16c29667d28f7cacadd0bb02165575a25f06eb396f4fbe0e311523129061ff2a","transactionId":"e179f12156061c04d375f599bd8aea7ea5e704fab2d95300efb2d87460d60b83","blockId":"307a42f9811f03514a6296113f0f3932ea418974a1de279b321f346fe806bf5f","value":5000000000,"index":2,"globalIndex":7780,"creationHeight":5,"settlementHeight":3850,"ergoTree":"0008cd031fb52cf6e805f80d97cde289f4f757d49accf0c83fb864b27d2cf982c37f9a8b","address":"9ghmd4QqqMYVDsZ8t4bZFqDCGtM5dh5UQjakKGBPRWgsYzBN9CP","assets":[],"additionalRegisters":{},"spentTransactionId":"d6b0908e01371f93042158be18249130afcf2b74d9b99298ac63c5d37797ffed","mainChain":true},{"boxId":"b312a84766b397fa1c6e08e3e9a39a5c14ad43a8eb265e479dd93d928be17246","transactionId":"e179f12156061c04d375f599bd8aea7ea5e704fab2d95300efb2d87460d60b83","blockId":"307a42f9811f03514a6296113f0f3932ea418974a1de279b321f346fe806bf5f","value":5000000000,"index":3,"globalIndex":7781,"creationHeight":5,"settlementHeight":3850,"ergoTree":"0008cd0352ac2a471339b0d23b3d2c5ce0db0e81c969f77891b9edf0bda7fd39a78184e7","address":"9h6DT44xdB6C6nTosNZQVDZusMscGuEFqccQNocKrj165C7G6hf","assets":[],"additionalRegisters":{},"spentTransactionId":"d6b0908e01371f93042158be18249130afcf2b74d9b99298ac63c5d37797ffed","mainChain":true},{"boxId":"3777697d3e41c41e95b7ab475845f59053af02327ecf1b9f7990bf921b1a1783","transactionId":"e179f12156061c04d375f599bd8aea7ea5e704fab2d95300efb2d87460d60b83","blockId":"307a42f9811f03514a6296113f0f3932ea418974a1de279b321f346fe806bf5f","value":100000000,"index":4,"globalIndex":7782,"creationHeight":5,"settlementHeight":3850,"ergoTree":"1005040004000e36100204a00b08cd0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798ea02d192a39a8cc7a701730073011001020402d19683030193a38cc7b2a57300000193c2b2a57301007473027303830108cdeeac93b1a57304","address":"2iHkR7CWvD1R4j1yZg5bkeDRQavjAaVPeTDFGGLZduHyfWMuYpmhHocX8GJoaieTx78FntzJbCBVL6rf96ocJoZdmWBL2fci7NqWgAirppPQmZ7fN9V6z13Ay6brPriBKYqLp1bT2Fk4FkFLCfdPpe","assets":[],"additionalRegisters":{},"spentTransactionId":"7eb2fbc86e8bfa7bfe431933a716e8d71f0bc71f11171881aa4b3f195bff9843","mainChain":true}],"size":692}';
 
@@ -11,9 +12,12 @@ $(function() {
 
 	initSimpleMode();
 
-	initSocket();
-	getTokenIcons(onGotPrices);
-	getPrices(onGotPrices);
+	socketTimer = setTimeout(initSocket, SOCKET_AFTER_MS);
+	// Both answer on failure too: the transaction is worth showing without icons or prices
+	Promise.all([
+		new Promise(resolve => getTokenIcons(resolve)),
+		new Promise(resolve => getPrices(resolve))
+	]).then(loadTransaction);
 
 	setDocumentTitle(txId);
 });
@@ -50,6 +54,10 @@ function onToggleSimpleMode() {
 	} catch {}
 }
 
+// The socket sends each visitor all pending txs again and again, and only helps to find a pending tx
+// the lookups miss. So it opens only when no tx is shown by then: in 2026-12, 98% of the pages had one.
+const SOCKET_AFTER_MS = 3000;
+let socketTimer;
 let socket = undefined;
 // A pending tx can be found by the REST lookup, the explorer fallback and the socket; print it once.
 let printedPending = false;
@@ -264,9 +272,7 @@ async function getAssetInfos(ids) {
 	return assets;
 }
 
-function onGotPrices() {
-	if (!gotTokenIcons || !gotPrices) return;
-
+function loadTransaction() {
 	if (txId == 'e179f12156061c04d375f599bd8aea7ea5e704fab2d95300efb2d87460d60b83') {
 		printTransaction(JSON.parse(treasuryOriginTx), false);
 		return;
@@ -332,20 +338,33 @@ async function getOwnPendingTransaction() {
 	}
 }
 
+// A confirmed tx is asked of api-p2p first. On 2026-12-04 it answered all 160 lookups in 0.3-1.4 s,
+// while api.ergoplatform took over 2 s on 28 of 160 and up to 28 s. api.ergoplatform is asked too
+// when api-p2p has not answered after TX_HEDGE_AFTER_MS, or at once when it fails or lacks the tx.
+// When api-p2p lacks it, our node's pool is asked as well: a pending tx then shows without waiting
+// for api.ergoplatform's own "not found" (15 s in one of its slow spells).
+const P2P_API_HOST = 'https://api-p2p.ergoplatform.com/api/v1/';
+const TX_HEDGE_AFTER_MS = 1500;
+const TX_FETCH_TIMEOUT_MS = 30000;
+// api-p2p is load balanced, and in 2026-09 one of its backends stayed at an old height for weeks.
+// Its answer is not used when its tip (from the tx's confirmations) is more than this many blocks
+// behind our node: the outputs' spent state would be old.
+const P2P_MAX_TIP_LAG = 3;
+const TIP_CHECK_TIMEOUT_MS = 3000;
+
 function getExplorerTransaction(mempool, retries = 0) {
-	let txUrl = getTxUrl(mempool);
+	const lookup = mempool || networkType == 'testnet'
+		? fetchTxJson(getTxUrl(mempool)).then(tx => ({ tx, ownPool: false }))
+		: getConfirmedTxFirst();
 
-	fetch(txUrl)
-	.then(async response => {
-		if (!response.ok) {
-            throw new Error('Network response was not ok');
-        }
+	lookup
+	.then(async ({ tx, ownPool }) => {
+		if (ownPool) {
+			printTransaction(tx, true);
+			return;
+		}
 
-        let abuffer = await response.arrayBuffer();
-		const buffer = new TextDecoder("utf-8").decode(abuffer);
-        const stringFromBuffer = buffer.toString('utf8');
-
-        txData = JSONbig.parse(stringFromBuffer);
+        txData = tx;
 
 		if (mempool) {
 			let walletAddress = 'N/A'
@@ -402,6 +421,121 @@ function getExplorerTransaction(mempool, retries = 0) {
     });
 }
 
+// The tx at url, parsed bigint-safe. Throws on an error answer.
+async function fetchTxJson(url, signal) {
+	const response = await fetch(url, { signal });
+
+	if (!response.ok) {
+		const error = new Error('HTTP ' + response.status + ' from ' + url);
+		error.status = response.status;
+		throw error;
+	}
+
+	const buffer = new TextDecoder('utf-8').decode(await response.arrayBuffer());
+
+	return JSONbig.parse(buffer);
+}
+
+/**
+ * { tx, ownPool: false } with the confirmed tx from api-p2p or api.ergoplatform, whichever gives a
+ * good answer first, or { tx, ownPool: true } with the pending tx from our node's pool when api-p2p
+ * lacks it (see P2P_API_HOST). Rejects when none has it.
+ */
+function getConfirmedTxFirst() {
+	const nodeHeight = getNodeHeight();
+	const sources = [
+		{ url: P2P_API_HOST + 'transactions/' + txId, accept: tx => isNearTip(tx, nodeHeight), checkPoolWhenMissing: true },
+		{ url: getTxUrl(false), accept: () => true }
+	];
+
+	return new Promise((resolve, reject) => {
+		const controllers = [];
+		let started = 0;
+		let failed = 0;
+		let done = false;
+		let hedgeTimer;
+
+		const finish = () => {
+			done = true;
+			clearTimeout(hedgeTimer);
+			controllers.forEach(controller => controller.abort());
+		};
+
+		const startNext = () => {
+			if (done || started >= sources.length) return;
+
+			const source = sources[started++];
+			const controller = new AbortController();
+			const timer = setTimeout(() => controller.abort(), TX_FETCH_TIMEOUT_MS);
+			controllers.push(controller);
+
+			clearTimeout(hedgeTimer);
+			hedgeTimer = setTimeout(startNext, TX_HEDGE_AFTER_MS);
+
+			fetchTxJson(source.url, controller.signal)
+				.then(async tx => {
+					if (!tx || tx.id !== txId) throw new Error('No tx in the answer from ' + source.url);
+					if (!(await source.accept(tx))) throw new Error('Behind the tip: ' + source.url);
+
+					return tx;
+				})
+				.then(tx => {
+					clearTimeout(timer);
+					if (done) return;
+
+					finish();
+					resolve({ tx, ownPool: false });
+				}, error => {
+					clearTimeout(timer);
+					if (done) return;
+
+					console.warn('Tx source failed: ' + source.url, error);
+					failed++;
+
+					if (source.checkPoolWhenMissing && error.status === 404 && MEMPOOL_API_HOST) {
+						getOwnPendingTransaction().then(tx => {
+							if (!tx || done) return;
+
+							finish();
+							resolve({ tx, ownPool: true });
+						});
+					}
+
+					if (failed === sources.length) {
+						finish();
+						reject(error);
+					} else if (failed === started) {
+						startNext();
+					}
+				});
+		};
+
+		startNext();
+	});
+}
+
+// Our node's height, or null when it does not answer in time
+function getNodeHeight() {
+	return fetchWithTimeout(NODE_FORMAT_GATEWAY + 'info', TIP_CHECK_TIMEOUT_MS, async (response) => {
+		if (!response.ok) return null;
+
+		const height = Number((await response.json()).fullHeight);
+
+		return Number.isInteger(height) && height > 0 ? height : null;
+	}).catch(() => null);
+}
+
+// Whether the source that gave tx is near our node's tip; true when our node's height is unknown
+async function isNearTip(tx, nodeHeight) {
+	const height = await nodeHeight;
+
+	if (height === null) return true;
+
+	const sourceTip = Number(tx.inclusionHeight) + Number(tx.numConfirmations) - 1;
+
+	return height - sourceTip <= P2P_MAX_TIP_LAG;
+}
+
 function spendsGenesisBox(id) {
 	const genesisTx = genesisLoaded ? getGenesisTx() : null;
 
@@ -410,6 +544,8 @@ function spendsGenesisBox(id) {
 
 // Also run again by the tracker, to show a tx that confirmed in place of its pending view.
 function printTransaction(data, mempool) {
+	clearTimeout(socketTimer);
+
 	if (mempool) {
 		if (printedPending) return;
 		printedPending = true;
@@ -424,6 +560,10 @@ function printTransaction(data, mempool) {
 	if (genesisLoaded) {
 		data = withGenesisInputs(data);
 	}
+
+	// Copies from before the cards below add fields of their own to the boxes
+	const rawInputs = data.inputs.map(box => ({ ...box }));
+	const rawOutputs = data.outputs.map(box => ({ ...box }));
 
 	if (mempool) {
 		showNotificationPermissionToast();
@@ -539,7 +679,7 @@ function printTransaction(data, mempool) {
 		$('#includedInBlocksLeft').remove();
 		$('#txIncludedInBlocks').html('N/A');
 	} else {
-		$('#txIncludedInBlocks').html('<a href="' + getBlockUrl(data.outputs[0].blockId) + '">' + data.inclusionHeight + '</a>');
+		$('#txIncludedInBlocks').html('<a href="' + getBlockUrl(data.outputs[0].blockId) + '">' + formatBlockHeight(data.inclusionHeight) + '</a>');
 	}
 
 	//Confirmations nr.
@@ -578,10 +718,10 @@ function printTransaction(data, mempool) {
 	$('#txScripts').html('Scripts');
 
 	//Raw input
-	$('#txRawInput').html(JSON.stringify(data.inputs, null, 4));
+	printRaw('#txRawInput', rawInputs);
 
 	//Raw output
-	$('#txRawOutput').html(JSON.stringify(data.outputs, null, 4));
+	printRaw('#txRawOutput', rawOutputs);
 
 	if (genesisLoaded && isGenesisTx(data)) {
 		showGenesisDetails(data);
@@ -594,6 +734,78 @@ function printTransaction(data, mempool) {
     $('#txLoading').hide();
    
 	$('#infoBottom').html($('#infoTop').html());
+
+	printScripts(data);
+
+	printContextVariables(data, mempool, rawInputs);
+}
+
+function printRaw(selector, boxes) {
+	if (boxScriptsLoaded) {
+		showRaw(selector, boxes);
+	} else {
+		$(selector).text(JSON.stringify(boxes, null, 4));
+	}
+}
+
+// Shown with box-scripts.js, which an older cached copy of the page doesn't load
+function printScripts(data) {
+	if (!boxScriptsLoaded) return;
+
+	for (const [boxes, cards] of [[data.inputs, $('#txInputs > .row')], [data.outputs, $('#txOutputs > .row')]]) {
+		if (cards.length == boxes.length) {
+			boxes.forEach((box, i) => appendBoxScript(box, cards.eq(i).find('.box-card')));
+		}
+	}
+}
+
+// Context variables (an input's extension) are what the spender passes to the contract, such as the
+// script a contract only holds the hash of. The explorer API leaves them out, so they come from the
+// node, after the rest of the tx is shown. Mainnet only.
+let contextVariablesRun = 0;
+
+async function printContextVariables(data, mempool, rawInputs) {
+	const run = ++contextVariablesRun;
+
+	if (!boxScriptsLoaded || networkType == 'testnet') return;
+
+	try {
+		const extensions = await getContextExtensions(txId, mempool);
+
+		// Printed again meanwhile, e.g. the tx confirmed
+		if (run !== contextVariablesRun || !extensions) return;
+
+		const cards = $('#txInputs > .row');
+
+		if (cards.length != data.inputs.length) return;
+
+		let found = false;
+
+		data.inputs.forEach((input, i) => {
+			const extension = extensions.get(input.boxId || input.id);
+
+			if (!extension || Object.keys(extension).length == 0) return;
+
+			found = true;
+			rawInputs[i].extension = extension;
+
+			const card = cards.eq(i).find('.box-card');
+			const script = card.children('.box-script');
+
+			if (script.length > 0) {
+				script.before(formatContextVariables(extension));
+			} else {
+				card.append(formatContextVariables(extension));
+			}
+		});
+
+		if (found) {
+			showRaw('#txRawInput', rawInputs);
+			getAddressesInfo();
+		}
+	} catch (error) {
+		console.error('Context variables failed:', error);
+	}
 }
 
 // The info table's confirmations cell, and its short form beside the tx's time (the cell's own
@@ -764,14 +976,15 @@ async function isListedInPool(url) {
 
 /**
  * The tx as an indexer has it once it is in a block, or null while none does (still pending, its
- * block not indexed yet, or dropped). The explorer's copies come first: the indexed nodes' lacks
- * the token types and decompiled scripts, but they are the only ones of ours with the txs that spend
- * genesis boxes.
+ * block not indexed yet, or dropped). The explorers' copies come first, api-p2p's before
+ * api.ergoplatform's (it indexed new blocks first on 2026-12-04): the indexed nodes' lacks the token
+ * types and decompiled scripts, but they are the only ones with the txs that spend genesis boxes.
  */
 async function getConfirmedTransaction() {
 	const urls = [getTxUrl(false)];
 
 	if (networkType != 'testnet') {
+		urls.unshift(P2P_API_HOST + 'transactions/' + txId);
 		urls.push(NODE_FORMAT_GATEWAY + 'explorer/api/v1/transactions/' + txId);
 		urls.push(NODE_FORMAT_GATEWAY + 'blockchain/transaction/byId/' + txId);
 	}
@@ -788,7 +1001,7 @@ async function findConfirmedTransaction(urls) {
 			const buffer = new TextDecoder('utf-8').decode(await response.arrayBuffer());
 			const tx = JSONbig.parse(buffer);
 
-			// An error body can come with HTTP 200, hence the id check
+			// An error body can come with HTTP 200 (some explorers do that for an unknown id), hence the id check
 			if (!tx || tx.id !== txId || !tx.blockId) return null;
 
 			return url.includes('/blockchain/') ? (await nodeTxsToExplorer([tx]))[0] : tx;
@@ -817,7 +1030,7 @@ function onTrackedTransactionSettled(outcome) {
 	const shortId = formatAddressString(txId, 8);
 
 	if (outcome.confirmed) {
-		const height = outcome.confirmed.inclusionHeight;
+		const height = formatBlockHeight(outcome.confirmed.inclusionHeight);
 
 		showTrackingOutcome('Transaction confirmed in block ' + height + '.');
 		notifyTrackingOutcome('✓ Confirmed', 'Transaction confirmed', 'Transaction ' + shortId + ' was confirmed in block ' + height + '.');

@@ -6,7 +6,7 @@
             <a class="navbar-brand" href="/"><img src="./images/logo-300.png" alt="Erg" height="30"></a>
         </ul>
         <a class="navbar-brand d-block d-lg-none" href="/"><img src="./images/logo-300.png" alt="Logo" height="35"></a></a>
-        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav" aria-controls="navbarNav" aria-expanded="false" aria-label="Menu">
             <i class="fa-solid fa-bars navbar-toggler-bars"></i>
         </button>
         <div class="collapse navbar-collapse flex-grow-1 text-right" id="navbarNav">
@@ -38,17 +38,17 @@
                 <li class="nav-item">
                     <a class="nav-link {%if activePage == 'about' %} active {% endif %}" href="about">About</a>
                 </li>
-                <li class="nav-item d-block d-lg-none">
-                    <div id="dropdown" class="dropdown nav-link">
-                        <a class="btn nav-link dropdown-toggle text-light p-0 p-lg-1" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false"><span class="networkType">Mainnet</span></a>
-                        <ul class="dropdown-menu">
+                <li class="nav-item nav-controls d-flex d-lg-none">
+                    <div id="dropdown" class="dropdown">
+                        <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false"><span class="networkType">Mainnet</span></a>
+                        <ul class="dropdown-menu dropdown-menu-end">
                             <li><a class="dropdown-item" href="#" onclick="switchToMainnet(event)">Mainnet</a></li>
                             <li><a class="dropdown-item" href="#" onclick="switchToTestnet(event)">Testnet</a></li>
+                            <li><hr class="dropdown-divider"></li>
+                            <li><a class="dropdown-item" href="https://lite.ergexplorer.com">Lite version <i class="fa-solid fa-arrow-up-right-from-square fa-xs"></i></a></li>
                         </ul>
                     </div>
-                </li>
-                <li class="nav-item d-block d-lg-none">
-                    <a style="line-height:36px;text-align:center;" class="nav-link theme-switcher" href="#" onclick="switchTheme(event);" id="themeSwitch"><i class="fas fa-moon"></i></a>
+                    <a class="nav-link theme-switcher" href="#" onclick="switchTheme(event);" aria-label="Switch theme"><i class="fas fa-moon"></i></a>
                 </li>
             </ul>
             <div id="rightNav" class="d-none d-lg-block"><span></span></div>
@@ -59,6 +59,8 @@
                         <ul class="dropdown-menu">
                             <li><a class="dropdown-item" href="#" onclick="switchToMainnet(event)">Mainnet</a></li>
                             <li><a class="dropdown-item" href="#" onclick="switchToTestnet(event)">Testnet</a></li>
+                            <li><hr class="dropdown-divider"></li>
+                            <li><a class="dropdown-item" href="https://lite.ergexplorer.com">Lite version <i class="fa-solid fa-arrow-up-right-from-square fa-xs"></i></a></li>
                         </ul>
                     </div>
                 </li>

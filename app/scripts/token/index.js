@@ -1,9 +1,9 @@
 import { TokenState } from './state.js';
-import { TokenApiClient } from './api-client.js?v=4';
-import { TokenUIDisplay } from './ui-display.js?v=3';
-import { TokenUIControllers } from './ui-controllers.js';
+import { TokenApiClient } from './api-client.js?v=8';
+import { TokenUIDisplay } from './ui-display.js?v=4';
+import { TokenUIControllers } from './ui-controllers.js?v=4';
 import { TokenAnalyzer } from './token-analyzer.js?v=3';
-import { isLpTokenData } from '../common/lp-tokens.js?v=4';
+import { isLpTokenData } from '../common/lp-tokens.js?v=5';
 
 // Main initialization
 $(function() {
@@ -98,7 +98,7 @@ window.onGetNftInfoDone = function(nftInfo, message) {
 	$('#tokenDecimals').html('<p>' + TokenState.tokenData.decimals + '</p>');
 
 	// Display type
-	$('#tokenType').html('<p>' + TokenState.tokenData.type + '</p>');
+	$('#tokenType').html('<p>' + formatTokenType(TokenState.tokenData.type) + '</p>');
 
 	// Check if token is burned
 	let isBurned = TokenState.tokenData.isBurned == 't';
@@ -119,9 +119,6 @@ window.onGetNftInfoDone = function(nftInfo, message) {
 	// Set token icon
 	let tImg = typeof getIcon === 'function' ? getIcon(TokenState.tokenData.id) : undefined;
 	let hasThumb = tImg != undefined;
-	if (tImg == undefined) {
-		tImg = 'https://raw.githubusercontent.com/spectrum-finance/token-logos/master/logos/ergo/' + TokenState.tokenData.id + '.svg';
-	}
 
 	if (TokenState.tokenData.name == 'Crooks Finance Stake Key') {
 		tImg = 'https://crooks-fi.com/images/logo.png';
@@ -135,7 +132,7 @@ window.onGetNftInfoDone = function(nftInfo, message) {
 
 	if (hasThumb) {
 		setLargeTokenThumb($('#tokenIconImg')[0], TokenState.tokenData.id, tImg);
-	} else {
+	} else if (tImg) {
 		$('#tokenIconImg').attr('src', tImg);
 	}
 	$('#tokenDataHolder').show();
@@ -168,7 +165,6 @@ window.onGetNftInfoDone = function(nftInfo, message) {
 		if (!nftInfo.link.ipfsCid) {
 			fullUrl = nftInfo.link.url;
 		}
-		let additionalFullUrl = Array();
 
 		let linkString = fullUrl;
 		const nftLinkMaxLength = typeof NFT_LINK_MAX_LENGTH !== 'undefined' ? NFT_LINK_MAX_LENGTH : 40;
@@ -227,13 +223,10 @@ window.onGetNftInfoDone = function(nftInfo, message) {
 				
 				if (additionalLink.ipfsCid) {
 					fullAdditionalUrlString = typeof formatIpfsCidHtmlString === 'function' ? formatIpfsCidHtmlString(additionalLink.url) : additionalLink.url;
-					const ipfsHosts = typeof IPFS_PROVIDER_HOSTS !== 'undefined' ? IPFS_PROVIDER_HOSTS : ['https://nftstorage.link'];
-					additionalFullUrl.push(ipfsHosts[0] + '/ipfs/' + additionalLink.url);
 					cidHtml += `<p>CID ${i + 2}: ${additionalLink.url}</p>`;
 				} else {
 					let additionalLinkString = typeof formatAddressString === 'function' ? formatAddressString(additionalLink.url, nftLinkMaxLength) : additionalLink.url;
 					fullAdditionalUrlString = '<a  target="_new" href="' + additionalLink.url + '">' + additionalLinkString + '</a>';
-					additionalFullUrl.push(additionalLink.url);
 				}
 
 				formattedLinksHtml += '<br><p>URL ' + (i + 2) + ': </p>' + fullAdditionalUrlString;
@@ -248,10 +241,7 @@ window.onGetNftInfoDone = function(nftInfo, message) {
 			}
 		}
 
-		TokenState.imageUrl = fullUrl;
-		if (nftInfo.cachedurl) {
-			TokenState.imageUrl = nftInfo.cachedurl;
-		}
+		TokenState.imageUrl = getNftArtworkUrl(nftInfo) || fullUrl;
 
 		if (nftInfo.type == (typeof NFT_TYPE !== 'undefined' ? NFT_TYPE.Image : 'Image')) {
 			if (!nftInfo.data.nsfw) {
@@ -278,12 +268,10 @@ window.onGetNftInfoDone = function(nftInfo, message) {
 			$('#nftPreviewImgHolder').removeClass('col-lg-3');
 			$('#nftInfoHolder').removeClass('col-lg-9');
 			
-			if (nftInfo.cachedurl) {
-				$('#nftPreviewImg').attr('src', nftInfo.cachedurl);
-				$('#nftImageFull').attr('src', nftInfo.cachedurl);
-			} else if (additionalFullUrl.length > 0) {
-				$('#nftPreviewImg').attr('src', additionalFullUrl[0]);
-				$('#nftImageFull').attr('src', additionalFullUrl[0]);
+			let artworkUrl = getNftArtworkUrl(nftInfo);
+			if (artworkUrl) {
+				$('#nftPreviewImg').attr('src', artworkUrl);
+				$('#nftImageFull').attr('src', artworkUrl);
 			}
 		} else if (nftInfo.type == (typeof NFT_TYPE !== 'undefined' ? NFT_TYPE.Video : 'Video')) {
 			$('#nftPreviewVideoSource').attr('src', fullUrl);
@@ -572,4 +560,25 @@ window.toggleChart = () => TokenUIControllers.toggleChart();
 window.printGainersLosers24h = () => TokenUIControllers.printGainersLosers24h();
 window.printGainersLosers7d = () => TokenUIControllers.printGainersLosers7d();
 window.printGainersLosers30d = () => TokenUIControllers.printGainersLosers30d();
+window.printGainersLosers1y = () => TokenUIControllers.selectRange(3);
+window.printGainersLosersAll = () => TokenUIControllers.selectRange(4);
 window.calculateTransferredAmount = (tx) => TokenAnalyzer.calculateTransferredAmount(tx);
+
+// The API returns 'EIP-004' for a standard token and R7's raw serialized hex otherwise.
+// Show an EIP-4 NFT code by its name and anything else as "Non-standard" (hex in the tooltip).
+function formatTokenType(type) {
+	if (type == undefined || type === '' || type === 'None') {
+		return 'Unknown';
+	}
+
+	if (!/^[0-9a-f]+$/i.test(type)) {
+		return $('<span>').text(type).html();
+	}
+
+	const nftType = typeof getNftType === 'function' ? getNftType(type) : undefined;
+	if (nftType != undefined) {
+		return 'EIP-004 NFT (' + nftType + ')';
+	}
+
+	return '<span title="R7: ' + type + '">Non-standard</span>';
+}

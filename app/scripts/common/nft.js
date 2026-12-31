@@ -28,29 +28,6 @@ class NftInfo {
 	}
 }
 
-function getNftsInfo(tokenIds, callback, onlyNft = true) {
-	var jqxhr = $.post(ERGEXPLORER_API_HOST + 'tokens/byId',
-		{
-			onlyNft: onlyNft,
-			ids: tokenIds
-		}, function(data) {
-			let nfts = [];
-
-			if (data.total > 0) {
-				let items = data.items;
-
-				for (let i = items.length - 1; i >= 0; i--) {
-					nfts.push(processNftData(data.items[i]));
-				}
-
-				callback(nfts, null);
-			}
-		})
-		.fail(function() {
-			callback(null, 'Failed to fetch NFTs data.');
-		});
-}
-
 // A 404 means the token isn't there; anything else means the request failed.
 function nftLoadFailMessage(xhr) {
 	return xhr && xhr.status == 404 ? null : 'Failed to fetch NFT data.';
@@ -168,6 +145,27 @@ function processNftData(nftData) {
 	}
 
 	return nft;
+}
+
+// The picture to show for an NFT: the API's cached copy, else the image's own link or,
+// for audio, its artwork (the second link in R9). Null when there is none.
+function getNftArtworkUrl(nft) {
+	if (nft.cachedurl) {
+		return nft.cachedurl;
+	}
+
+	let link = undefined;
+	if (nft.type == NFT_TYPE.Image) {
+		link = nft.link;
+	} else if (nft.type == NFT_TYPE.Audio) {
+		link = nft.additionalLinks[0];
+	}
+
+	if (link == undefined || link.url == 'None') {
+		return null;
+	}
+
+	return link.ipfsCid ? IPFS_PROVIDER_HOSTS[0] + '/ipfs/' + link.url : link.url;
 }
 
 function getNftType(typeString) {

@@ -1,3 +1,5 @@
+/* Keep these rules flat, not nested in the theme blocks: the build's CSS minifier can't read nested
+   rules, and applied the mew theme's to every theme on the live site. */
 :root {
 	--main-color: #fb5c16;
 	--main-color-hover: #FF8418;
@@ -12,10 +14,10 @@ html[data-bs-theme="dark"] {
 	--text-strong: #CCC;
 	--background: #222;
 	--footer: var(--forms-bg);
-	
-	#dropdown > .dropdown-menu > li > a:hover {
-		color: var(--background) !important;
-	}
+}
+
+html[data-bs-theme="dark"] #dropdown > .dropdown-menu > li > a:hover {
+	color: var(--background) !important;
 }
 
 html[data-bs-theme="light"] {
@@ -41,45 +43,45 @@ html[data-theme="mew"] {
 	--striped-1: var(--background);
 	--main-color: #f9d72d;
 	--main-color-hover: var(--info-color);
+}
 
-	#dropdown > a {
-		color: var(--text-light) !important;
-	}
+html[data-theme="mew"] #dropdown > a {
+	color: var(--text-light) !important;
+}
 
-	#dropdown > .dropdown-menu > li > a:hover {
-		color: var(--background) !important;
-	}
+html[data-theme="mew"] #dropdown > .dropdown-menu > li > a:hover {
+	color: var(--background) !important;
+}
 
-	.card {
-		background-color: var(--footer);
-	}
+html[data-theme="mew"] .card {
+	background-color: var(--footer);
+}
 
-	.page-link {
-		background-color: var(--forms-bg);
-	}
+html[data-theme="mew"] .page-link {
+	background-color: var(--forms-bg);
+}
 
-	.page-item.disabled .page-link {
-		background-color: var(--footer);
-	}
+html[data-theme="mew"] .page-item.disabled .page-link {
+	background-color: var(--footer);
+}
 
-	body {
-		color: #eee;
-	}
+html[data-theme="mew"] body {
+	color: #eee;
+}
 
-	.networkType {
-		color: var(--text-light);
-	}
+html[data-theme="mew"] .networkType {
+	color: var(--text-light);
+}
 
-	.btn {
-		border: none !important;
-		color: #eee !important;
-	}
+html[data-theme="mew"] .btn {
+	border: none !important;
+	color: #eee !important;
+}
 
-	.btn-primary:hover {
-		background: var(--main-color-hover) !important;
-	}
+html[data-theme="mew"] .btn-primary:hover {
+	background: var(--main-color-hover) !important;
+}
 
-	.btn-primary {
-		background: var(--forms-bg) !important;
-	}
+html[data-theme="mew"] .btn-primary {
+	background: var(--forms-bg) !important;
 }

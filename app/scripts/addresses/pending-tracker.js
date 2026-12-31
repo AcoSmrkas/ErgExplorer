@@ -1,5 +1,5 @@
 import { AddressState } from './state.js';
-import { ApiClient } from './api-client.js?v=61';
+import { ApiClient } from './api-client.js?v=64';
 
 /**
  * "Notify me when it confirms" for the address page's pending txs.
@@ -264,7 +264,7 @@ async function checkTrackedTxs() {
 }
 
 function settle(confirmed, dropped) {
-	confirmed.forEach(tx => AddressState.confirmedTxIds.add(tx.id));
+	confirmed.forEach(tx => AddressState.txList.setInBlock(tx));
 	confirmedTxs = confirmedTxs.concat(confirmed);
 	droppedCount += dropped.length;
 
@@ -292,7 +292,7 @@ function notify(confirmed, dropped) {
 	const address = formatAddressString(AddressState.walletAddress, 6);
 
 	if (confirmed.length === 1) {
-		showSystemNotification('Transaction confirmed', 'A pending transaction on ' + address + ' was confirmed in block ' + confirmed[0].inclusionHeight + '.');
+		showSystemNotification('Transaction confirmed', 'A pending transaction on ' + address + ' was confirmed in block ' + formatBlockHeight(confirmed[0].inclusionHeight) + '.');
 	} else if (confirmed.length > 1) {
 		showSystemNotification(confirmed.length + ' transactions confirmed', confirmed.length + ' pending transactions on ' + address + ' were confirmed.');
 	}
@@ -378,7 +378,7 @@ function showDoneToast() {
 	let text;
 
 	if (droppedCount === 0 && confirmed === 1) {
-		text = 'Transaction confirmed in block ' + confirmedTxs[0].inclusionHeight + '.';
+		text = 'Transaction confirmed in block ' + formatBlockHeight(confirmedTxs[0].inclusionHeight) + '.';
 	} else if (droppedCount === 0) {
 		text = plural(confirmed, 'transaction') + ' confirmed.';
 	} else if (confirmed === 0) {

@@ -24,6 +24,11 @@
 			<svg class="mew-ad__spark" style="--x:74%;--y:70%;--s:8px;--d:2.8s;--dl:2.6s;color:#fff"><use href="#mewAdSpark"/></svg>
 			<svg class="mew-ad__spark" style="--x:84%;--y:22%;--s:10px;--d:3.6s;--dl:.1s;color:#ff7ad9"><use href="#mewAdSpark"/></svg>
 			<svg class="mew-ad__spark" style="--x:96%;--y:68%;--s:9px;--d:3.2s;--dl:1.8s;color:#04dfff"><use href="#mewAdSpark"/></svg>
+			<span class="mew-ad__snow"><i></i><i></i><i></i></span>
+			<svg class="mew-ad__ground" viewBox="0 0 1120 24" preserveAspectRatio="none" focusable="false">
+				<path fill="#b9c3ec" d="M0 12C140 2 260 3 400 11S680 17 800 8 1010 1 1120 9V24H0Z"/>
+				<path fill="#fff" d="M0 17C120 9 250 12 380 17S610 21 740 15 980 11 1120 17V24H0Z"/>
+			</svg>
 		</span>
 
 		<span class="mew-ad__brand" aria-hidden="true">
@@ -38,18 +43,26 @@
 						<g class="mew-ad__eye"><rect x="538" y="434" width="79" height="143" rx="39.5"/><rect fill="#fff" x="582" y="456" width="18" height="46" rx="9"/></g>
 					</g>
 					<path class="mew-ad__happy" fill="none" stroke="#04dfff" stroke-width="42" stroke-linecap="round" d="M322 540Q358 452 395 540M541 540Q577 452 614 540"/>
+					<g class="mew-ad__hat">
+						<path fill="#d0022e" d="M335 275L473 14L635 275Z"/>
+						<rect fill="#fff" x="250" y="267" width="464" height="121" rx="60.5"/>
+						<circle fill="#fff" cx="477" cy="35" r="72"/>
+					</g>
 				</g>
 			</svg>
 			<span class="mew-ad__text">
 				<span class="mew-ad__name"><span class="mew-ad__mew">Mew</span> <span class="mew-ad__fin">Finance</span></span>
 				<span class="mew-ad__lines">
-					<span class="mew-ad__line" data-i="0">The cutest <em>DeFi</em> on Ergo</span>
-					<span class="mew-ad__line" data-i="1">Swap tokens on the <em>DEX</em></span>
-					<span class="mew-ad__line" data-i="2">Buy and sell NFTs on the <em>Mart</em></span>
-					<span class="mew-ad__line" data-i="3">Get SigUSD at the <em>Bank</em></span>
-					<span class="mew-ad__line" data-i="4">Lock tokens with <em>Mew Lock</em></span>
-					<span class="mew-ad__line" data-i="5">Raise funds for your <em>project</em></span>
-					<span class="mew-ad__line" data-i="6">Track prices and <em>trades</em></span>
+					<span class="mew-ad__line" data-key="mew">The cutest <em>DeFi</em> on Ergo</span>
+					<span class="mew-ad__line" data-key="dex">Swap tokens on the <em>DEX</em></span>
+					<span class="mew-ad__line" data-key="mart">Buy and sell NFTs on the <em>Mart</em></span>
+					<span class="mew-ad__line" data-key="bank">Get SigUSD at the <em>Bank</em></span>
+					<span class="mew-ad__line" data-key="lock">Lock tokens with <em>Mew Lock</em></span>
+					<span class="mew-ad__line" data-key="fund">Raise funds for your <em>project</em></span>
+					<span class="mew-ad__line" data-key="trading">Track prices and <em>trades</em></span>
+					<span class="mew-ad__line" data-key="names">Get your own <em>.erg</em> name</span>
+					<span class="mew-ad__line" data-key="gift">Leave a gift under a friend's <em>tree</em></span>
+					<span class="mew-ad__line" data-key="letter">Write a letter to <em>Santa</em></span>
 				</span>
 			</span>
 		</span>
@@ -57,11 +70,11 @@
 		<span class="mew-ad__stage" aria-hidden="true">
 			<i class="mew-ad__halo"></i>
 			<i class="mew-ad__shadow"></i>
-			<span class="mew-ad__scene" data-i="0" data-halo="rgba(4,223,255,.34)"><span class="mew-ad__pop"><img class="mew-ad__img" data-src="images/mew-ad/hero.webp" width="261" height="184" alt=""></span></span>
-			<span class="mew-ad__scene" data-i="1" data-halo="rgba(255,106,213,.34)"><span class="mew-ad__pop"><img class="mew-ad__img" data-src="images/mew-ad/dex.webp" width="216" height="184" alt=""></span></span>
-			<span class="mew-ad__scene" data-i="2" data-halo="rgba(25,230,193,.32)"><span class="mew-ad__pop"><img class="mew-ad__img" data-src="images/mew-ad/nftmart.webp" width="179" height="184" alt=""></span></span>
-			<span class="mew-ad__scene" data-i="3" data-halo="rgba(249,215,45,.34)"><span class="mew-ad__pop"><img class="mew-ad__img" data-src="images/mew-ad/bank.webp" width="169" height="184" alt=""></span></span>
-			<span class="mew-ad__scene mew-ad__scene--lock" data-i="4" data-halo="rgba(4,223,255,.36)"><span class="mew-ad__pop">
+			<span class="mew-ad__scene" data-key="mew" data-halo="rgba(4,223,255,.34)"><span class="mew-ad__pop"><img class="mew-ad__img" data-src="images/mew-ad/hero.webp" width="261" height="184" alt=""></span></span>
+			<span class="mew-ad__scene" data-key="dex" data-peek="up" data-halo="rgba(255,106,213,.34)"><span class="mew-ad__pop"><img class="mew-ad__img" data-src="images/mew-ad/dex.webp" width="216" height="184" alt=""></span></span>
+			<span class="mew-ad__scene" data-key="mart" data-halo="rgba(25,230,193,.32)"><span class="mew-ad__pop"><img class="mew-ad__img" data-src="images/mew-ad/nftmart.webp" width="179" height="184" alt=""></span></span>
+			<span class="mew-ad__scene" data-key="bank" data-peek="down" data-halo="rgba(249,215,45,.34)"><span class="mew-ad__pop"><img class="mew-ad__img" data-src="images/mew-ad/bank.webp" width="169" height="184" alt=""></span></span>
+			<span class="mew-ad__scene mew-ad__scene--lock" data-key="lock" data-halo="rgba(4,223,255,.36)"><span class="mew-ad__pop">
 				<svg class="mew-ad__img mew-ad__lock" viewBox="0 0 1000 1000" width="200" height="200" preserveAspectRatio="xMidYMax meet" focusable="false">
 					<defs>
 						<linearGradient id="mewAdLkGold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff09a"/><stop offset=".45" stop-color="#ffcf36"/><stop offset="1" stop-color="#f7ae26"/></linearGradient>
@@ -171,8 +184,11 @@
 					</g>
 				</svg>
 			</span></span>
-			<span class="mew-ad__scene" data-i="5" data-halo="rgba(255,79,216,.32)"><span class="mew-ad__pop"><img class="mew-ad__img" data-src="images/mew-ad/fund.webp" width="182" height="184" alt=""></span></span>
-			<span class="mew-ad__scene" data-i="6" data-halo="rgba(110,231,90,.30)"><span class="mew-ad__pop"><img class="mew-ad__img" data-src="images/mew-ad/trading.webp" width="220" height="184" alt=""></span></span>
+			<span class="mew-ad__scene" data-key="fund" data-peek="up" data-halo="rgba(255,79,216,.32)"><span class="mew-ad__pop"><img class="mew-ad__img" data-src="images/mew-ad/fund.webp" width="182" height="184" alt=""></span></span>
+			<span class="mew-ad__scene" data-key="trading" data-halo="rgba(110,231,90,.30)"><span class="mew-ad__pop"><img class="mew-ad__img" data-src="images/mew-ad/trading.webp" width="220" height="184" alt=""></span></span>
+			<span class="mew-ad__scene" data-key="names" data-site="names" data-href="https://names.mewfinance.com" data-peek="none" data-halo="rgba(255,160,64,.32)"><span class="mew-ad__pop"><img class="mew-ad__img" data-src="images/mew-ad/names.webp" width="292" height="184" alt=""></span></span>
+			<span class="mew-ad__scene" data-key="gift" data-site="santa" data-href="https://santa.mewfinance.com/tree" data-halo="rgba(255,92,92,.34)"><span class="mew-ad__pop"><img class="mew-ad__img" data-src="images/mew-ad/santa.webp" width="162" height="184" alt=""></span></span>
+			<span class="mew-ad__scene" data-key="letter" data-site="santa" data-href="https://santa.mewfinance.com/#letter" data-halo="rgba(120,226,150,.30)"><span class="mew-ad__pop"><img class="mew-ad__img" data-src="images/mew-ad/letter.webp" width="262" height="184" alt=""></span></span>
 			<span class="mew-ad__burst">
 				<svg style="--dx:0px;--dy:-36px;color:#f9d72d"><use href="#mewAdSpark"/></svg>
 				<svg style="--dx:64px;--dy:-22px;color:#04dfff"><use href="#mewAdSpark"/></svg>
@@ -188,18 +204,54 @@
 
 		<span class="mew-ad__cta" aria-hidden="true">
 			<svg class="mew-ad__paw" viewBox="0 0 24 24" focusable="false"><g fill="currentColor"><ellipse cx="5.6" cy="10" rx="2.3" ry="2.8" transform="rotate(-18 5.6 10)"/><ellipse cx="9.6" cy="5.9" rx="2.3" ry="2.9" transform="rotate(-6 9.6 5.9)"/><ellipse cx="14.4" cy="5.9" rx="2.3" ry="2.9" transform="rotate(6 14.4 5.9)"/><ellipse cx="18.4" cy="10" rx="2.3" ry="2.8" transform="rotate(18 18.4 10)"/><path d="M12 10.6c2.6 0 6.1 3.6 6.1 6.5 0 2.2-1.7 3.2-3.4 3.2-1.2 0-1.8-.6-2.7-.6s-1.5.6-2.7.6c-1.7 0-3.4-1-3.4-3.2 0-2.9 3.5-6.5 6.1-6.5Z"/></g></svg>
-			<span class="mew-ad__cta-text">mewfinance.com</span>
+			<span class="mew-ad__cta-text">
+				<span class="mew-ad__go is-on" data-site="mew" data-label="Mew Finance, the cutest DeFi on Ergo. Opens mewfinance.com">mewfinance.com</span>
+				<span class="mew-ad__go" data-site="names" data-label="Mew Names, get your own .erg name. Opens names.mewfinance.com">Get a name</span>
+				<span class="mew-ad__go" data-site="santa" data-label="Ergosanta, Christmas on Ergo. Opens santa.mewfinance.com">Visit Ergosanta</span>
+			</span>
 			<svg class="mew-ad__arrow" viewBox="0 0 24 24" focusable="false"><path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="M5 12h13M13 6.5l5.5 5.5-5.5 5.5"/></svg>
 		</span>
 	</a>
 	<script>
-		// pick up the next scene on every page load and start fetching its picture early
 		(function () {
-			var ad = document.currentScript.previousElementSibling, n = 7, i = 0;
-			try { i = (parseInt(sessionStorage.getItem('mewAdScene'), 10) + 1) % n || 0; } catch (e) {}
+			var ad = document.currentScript.previousElementSibling, i = 0;
+			// The Christmas version ends by itself when Ergosanta stops taking letters
+			var festive = Date.now() < Date.UTC(2026, 11, 26);
+			var order = festive
+				? ['gift', 'names', 'dex', 'letter', 'mart', 'bank']
+				: ['mew', 'dex', 'mart', 'bank', 'lock', 'fund', 'trading', 'names'];
+			if (festive) ad.classList.add('is-festive');
+
+			// keep only the scenes and taglines of this version, in its order
+			['line', 'scene'].forEach(function (name) {
+				var els = ad.querySelectorAll('.mew-ad__' + name), parent = els[0].parentNode;
+				var after = els[els.length - 1].nextElementSibling, byKey = {};
+				Array.prototype.forEach.call(els, function (el) {
+					byKey[el.getAttribute('data-key')] = parent.removeChild(el);
+				});
+				order.forEach(function (key) {
+					parent.insertBefore(byKey[key], after);
+				});
+			});
+
+			// point the banner and its button at the site of the scene on show
+			ad.linkTo = function (scene) {
+				var site = scene.getAttribute('data-site') || 'mew';
+				ad.href = scene.getAttribute('data-href') || 'https://mewfinance.com';
+				Array.prototype.forEach.call(ad.querySelectorAll('.mew-ad__go'), function (go) {
+					var on = go.getAttribute('data-site') === site;
+					go.classList.toggle('is-on', on);
+					if (on) ad.setAttribute('aria-label', go.getAttribute('data-label'));
+				});
+			};
+
+			// pick up the next scene on every page load and start fetching its picture early
+			try { i = (parseInt(sessionStorage.getItem('mewAdScene'), 10) + 1) % order.length || 0; } catch (e) {}
 			ad.setAttribute('data-scene', i);
-			var img = ad.querySelector('.mew-ad__scene[data-i="' + i + '"] img[data-src]');
+			var scene = ad.querySelectorAll('.mew-ad__scene')[i];
+			var img = scene.querySelector('img[data-src]');
 			if (img) img.src = img.getAttribute('data-src');
+			ad.linkTo(scene);
 		})();
 	</script>
 </div>

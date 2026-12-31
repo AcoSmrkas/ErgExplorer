@@ -336,6 +336,8 @@ async function searchAddress() {
 	let searchQuery = $('#searchInput').val().trim();
 	searchType = $('#searchType').val();
 
+	if ((searchType == '*' || searchType == '0') && await searchMewName(searchQuery, searchType == '0')) return;
+
 	if (searchType == "*") {
 		checkErgoIdentifier(searchQuery);
 
@@ -370,6 +372,45 @@ async function searchAddress() {
 		default:
 			break;
 	}
+}
+
+//A Mew Name such as aco.erg opens the wallet it points to. False when the search should go on: not a
+//name, or one nobody holds, which the automatic search then looks for among tokens.
+async function searchMewName(query, addressesOnly) {
+	//As the resolver reads names: lowercase, without the variation selectors keyboards add to emoji
+	const name = query.toLowerCase().replace(/[\uFE0E\uFE0F]/g, '');
+
+	if (networkType == 'testnet' || !MEW_NAME_PATTERN.test(name)) return false;
+
+	let response;
+	let address;
+
+	try {
+		response = await fetch(MEW_NAMES_HOST + 'api/v1/resolve?name=' + encodeURIComponent(name), { signal: AbortSignal.timeout(10000) });
+
+		if (response.ok) {
+			address = (await response.json()).address;
+			qfleetSDKcore.ErgoAddress.fromBase58(address);
+		}
+	} catch (e) {
+		response = null;
+	}
+
+	if (response != null && response.ok) {
+		//The wallet may hold other names too, so the address page is told which one was searched
+		window.location.assign(getWalletAddressUrl(address + '&name=' + encodeURIComponent(name)));
+		return true;
+	}
+
+	//Only these say the name leads nowhere. Any other answer means it couldn't be looked up.
+	const unknown = response != null && (response.status == 404 || response.status == 400);
+
+	if (unknown && !addressesOnly) return false;
+
+	$('#toastBody').text(unknown ? 'No address found for ' + name + '.' : 'Could not look up ' + name + '. Please try again.');
+	showToast();
+
+	return true;
 }
 
 function checkErgoIdentifier(input) {
@@ -522,6 +563,20 @@ function formatShortDateString(dateString) {
 	return formatTimeString(dateString, false) + ' \u00b7 ' + date.toLocaleDateString(getLang(), sameYear ? { day: 'numeric', month: 'short' } : { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
+//"just now", "5 min ago", "3 hours ago", "4 days ago"
+function timeAgo(timestamp) {
+	const minutes = Math.max(0, Math.floor((Date.now() - timestamp) / 60000));
+
+	if (minutes < 1) return 'just now';
+	if (minutes < 60) return minutes + ' min ago';
+
+	const hours = Math.floor(minutes / 60);
+	if (hours < 24) return hours + (hours == 1 ? ' hour ago' : ' hours ago');
+
+	const days = Math.floor(hours / 24);
+	return days + (days == 1 ? ' day ago' : ' days ago');
+}
+
 //Ergo's genesis state: the boxes the protocol put in place at launch, before block 1. No transaction
 //created them, but sigmaspace lists them under a pseudo-transaction whose id, block id, height and
 //timestamp are all zero, which used to render as a transaction from 1 January 1970.
@@ -556,6 +611,11 @@ function formatKbSizeString(size) {
 
 function formatLongAddressString(address, length = 15) {
 	return (address.length > 64 ? address.substring(0, length) + '...' + address.substring(address.length - 4) : address);
+}
+
+// A block height with thousands separators: 1,999,222
+function formatBlockHeight(height) {
+	return Number(height).toLocaleString('en-US');
 }
 
 function formatAddressString(address, length = 15) {
@@ -1257,14 +1317,69 @@ function formatBoxRegisters(registers) {
 			type = type || constant.type.toString();
 			value = formatRegisterValue(constant.data, constant.type, true);
 		} catch (e) {
-			//SBox, SAvlTree and non-ProveDlog SigmaProps: as the explorer rendered them, or raw hex
-			value = '<span class="box-hex">' + escapeHtmlString(register.renderedValue || serialized || '') + '</span>';
+			const avlTree = decodeRegisterAvlTree(serialized);
+
+			if (avlTree) {
+				type = type || 'SAvlTree';
+				value = avlTree;
+			} else {
+				//SBox and non-ProveDlog SigmaProps: as the explorer rendered them, or raw hex. The rendered
+				//value is only trusted as a string, some sources hand back an object for types they can't render
+				const rendered = typeof register.renderedValue == 'string' ? register.renderedValue : '';
+				value = '<span class="box-hex">' + escapeHtmlString(rendered || (typeof serialized == 'string' ? serialized : '')) + '</span>';
+			}
 		}
 
 		html += '<span' + (type ? ' title="' + escapeHtmlString(type) + '"' : '') + '>' + escapeHtmlString(key) + '</span><span>' + value + '</span>';
 	}
 
 	return html + '</div>';
+}
+
+//SAvlTree (type 0x64), which fleet can't parse: a 33-byte digest (root hash + tree height), the
+//allowed-operations flags, the key length and an optional fixed value length
+function decodeRegisterAvlTree(serialized) {
+	if (typeof serialized != 'string' || !/^64[0-9a-f]+$/i.test(serialized) || serialized.length < 2 + 66 + 4) {
+		return null;
+	}
+
+	const bytes = hexToBytes(serialized.slice(2));
+	let pos = 33;
+
+	const readVlq = () => {
+		let result = 0, shift = 0, b;
+
+		do {
+			if (pos >= bytes.length || shift > 28) {
+				throw new Error('bad vlq');
+			}
+
+			b = bytes[pos++];
+			result |= (b & 0x7f) << shift;
+			shift += 7;
+		} while (b & 0x80);
+
+		return result;
+	};
+
+	try {
+		const digest = bytesToHex(bytes.slice(0, 33));
+		const flags = bytes[pos++];
+		const keyLength = readVlq();
+		const valueLength = bytes[pos++] == 1 ? readVlq() : null;
+
+		if (pos != bytes.length) {
+			return null;
+		}
+
+		const ops = ['insert', 'update', 'remove'].filter((op, i) => flags & (1 << i));
+
+		return 'AVL tree <span class="box-hex">' + digest + '</span>'
+			+ ' <span class="text-light">(' + (ops.length ? ops.join(', ') : 'read-only')
+			+ ', key ' + keyLength + ' B' + (valueLength != null ? ', value ' + valueLength + ' B' : '') + ')</span>';
+	} catch (e) {
+		return null;
+	}
 }
 
 //An SLong in this range is read as a millisecond timestamp: from mainnet launch to ten years ahead
@@ -1667,9 +1782,11 @@ function getAddressesInfo() {
 		contractAnalyzer = analyzer;
 		labelAddressStrings();
 	});
+
+	loadMewNames().then(labelAddressStrings);
 }
 
-//The book's name wins; a contract template only names an address still shown as
+//The book's name wins; a Mew Name or a contract template only names an address still shown as
 //its shortened self, so it never replaces a label a page already chose (the
 //address page names Lithos pool boxes after the fill they took part in).
 function labelAddressStrings() {
@@ -1682,7 +1799,7 @@ function labelAddressStrings() {
 		let label = getOwner(address);
 
 		if (label == undefined && isShortenedAddress($(this).text(), address)) {
-			label = getContractLabel(address);
+			label = getMewNameLabel(address) || getContractLabel(address);
 		}
 
 		if (label != undefined) {
@@ -1697,6 +1814,104 @@ function isShortenedAddress(text, address) {
 	return text == address || (parts.length == 2 && address.startsWith(parts[0]) && address.endsWith(parts[1]));
 }
 
+//Mew Names: the .erg and .ergo names wallets hold on chain, by address. The whole list is one small
+//request, so it is read once and kept for a few minutes. Without it addresses show as they are.
+const MEW_NAMES_CACHE_KEY = 'mewNamesByAddress';
+const MEW_NAMES_CACHE_MS = 5 * 60 * 1000;
+const MEW_NAMES_PAGE_SIZE = 500;
+//What a name can hold; labels go into the page as HTML
+const MEW_NAME_PATTERN = /^[a-z0-9\-\u{1F000}-\u{1FFFF}]+\.(erg|ergo)$/u;
+
+var mewNames = new Map();
+var mewNamesRequest = null;
+
+function loadMewNames() {
+	if (networkType == 'testnet') {
+		return Promise.resolve();
+	}
+
+	if (mewNamesRequest == null) {
+		mewNamesRequest = getMewNamesList().then(function(list) {
+			mewNames = new Map(list);
+		}).catch(function(error) {
+			console.warn('No Mew Names:', error);
+		});
+	}
+
+	return mewNamesRequest;
+}
+
+//[address, names] pairs
+async function getMewNamesList() {
+	try {
+		const cached = JSON.parse(localStorage.getItem(MEW_NAMES_CACHE_KEY));
+
+		if (cached && Date.now() - cached.at < MEW_NAMES_CACHE_MS) {
+			return cached.names;
+		}
+	} catch (e) {}
+
+	const records = [];
+	let total = 0;
+
+	do {
+		const response = await fetch(MEW_NAMES_HOST + 'api/v1/names?offset=' + records.length + '&limit=' + MEW_NAMES_PAGE_SIZE, { signal: AbortSignal.timeout(10000) });
+
+		if (!response.ok) {
+			throw new Error('Mew Names answered ' + response.status);
+		}
+
+		const page = await response.json();
+
+		if (page.names.length == 0) break;
+
+		records.push(...page.names);
+		total = page.total;
+	} while (records.length < total);
+
+	const names = [...groupMewNames(records)];
+
+	try {
+		localStorage.setItem(MEW_NAMES_CACHE_KEY, JSON.stringify({ at: Date.now(), names: names }));
+	} catch (e) {}
+
+	return names;
+}
+
+//The names each address holds, ordered as the Mew Names API picks its primaryName: the shortest first,
+//then alphabetically. Anyone can point a name at someone else's address, so only names the address also
+//controls count.
+function groupMewNames(records) {
+	const grouped = new Map();
+
+	for (const record of records) {
+		if (record.status != 'active' || record.address != record.controller || !MEW_NAME_PATTERN.test(record.name)) continue;
+
+		if (!grouped.has(record.address)) {
+			grouped.set(record.address, []);
+		}
+
+		grouped.get(record.address).push(record.name);
+	}
+
+	for (const names of grouped.values()) {
+		names.sort((a, b) => a.length - b.length || (a < b ? -1 : 1));
+	}
+
+	return grouped;
+}
+
+function getMewNames(address) {
+	return mewNames.get(address) || [];
+}
+
+//The address's first characters stay next to the name, as in the book's labels
+function getMewNameLabel(address) {
+	const name = getMewNames(address)[0];
+
+	return name == undefined ? undefined : name + ' (' + address.substr(0, 4) + ')';
+}
+
 //Contract templates (addresses/constants.js) are some 200 kB, so they load only
 //once a page has addresses to label.
 var contractAnalyzer = null;
@@ -1704,7 +1919,7 @@ var contractAnalyzerImport = null;
 
 function loadContractTemplates() {
 	if (contractAnalyzerImport == null) {
-		contractAnalyzerImport = import('./addresses/transaction-analyzer.js?v=9').catch(function() {
+		contractAnalyzerImport = import('./addresses/transaction-analyzer.js?v=13').catch(function() {
 			return null;
 		});
 	}
@@ -1863,7 +2078,7 @@ function formatTxAddressString(address, formattedAddress = null, walletAddress =
 	} else if (getOwner(address) != undefined) {
 		formattedAddress = getOwner(address);
 	} else if (formattedAddress == null) {
-		formattedAddress = formatAddressString(address, 10);
+		formattedAddress = getMewNameLabel(address) || formatAddressString(address, 10);
 	}
 
 	let addressString = '<a title="' + address + '" class="address-string" addr="' + address + '" href="' + getWalletAddressUrl(address) + '" >' + formattedAddress + '</a>';

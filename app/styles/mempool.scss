@@ -63,6 +63,10 @@
 	white-space: nowrap;
 }
 
+.mempool-value {
+	white-space: nowrap;
+}
+
 @media (max-width: 991.98px) {
 	// A tx id is one unbroken word, wide enough to widen the page on a phone
 	#transactionsTableBody a {

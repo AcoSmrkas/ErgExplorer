@@ -1,3 +1,5 @@
+@use 'box-scripts';
+
 #txInputs > div:nth-child(odd), #txOutputs > div:nth-child(odd),
 #txSent > div:nth-child(odd), #txReceived > div:nth-child(odd) {
 	background-color: var(--striped-1);

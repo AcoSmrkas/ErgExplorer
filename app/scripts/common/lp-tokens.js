@@ -23,5 +23,7 @@ export function isLpTokenData(tokenData) {
 		|| /(?:\sLP|_LP)(?:\sToken)?$/i.test(name)
 		|| LP_TOKEN_NAMES.includes(normalizedName)
 		// Lithos DEX position NFT; priced only if getLpPools knows its id
-		|| /^LD-NFT-[0-9a-f]{6}$/i.test(name);
+		|| /^LD-NFT-[0-9a-f]{6}$/i.test(name)
+		// LithosDex V2 provision and CL position NFTs; same rule
+		|| /^LithosDex ?V2\b.*\b(?:provision|CL position)$/i.test(name);
 }

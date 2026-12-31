@@ -1,23 +1,29 @@
 //Token icons come from the database (tokens.iconurl), loaded by getTokenIcons(). Pages that render
 //icons before it has answered get iconurl from tokens/byId instead (the token page and the token popup).
 
-var tokenIconsDb = [];
-var gotTokenIcons = false;
+//Pages wait for the icons before they draw, but no longer than this: a normal answer takes well under 1 s
+const TOKEN_ICONS_TIMEOUT_MS = 6000;
 
+var tokenIconsDb = [];
+
+//Calls back on failure too: a page is worth showing without icons
 function getTokenIcons(callback) {
-	$.get('https://api2.ergexplorer.com/tokens/getTokenIcons',
-		function (data) {
+	$.ajax({
+		url: 'https://api2.ergexplorer.com/tokens/getTokenIcons',
+		timeout: TOKEN_ICONS_TIMEOUT_MS,
+		success: function (data) {
+			if (!data || !Array.isArray(data.items)) return;
+
 			tokenIconsDb = data.items.reduce((acc, item) => {
 				acc[item.id] = item.iconurl;
 				return acc;
-			  }, {});
-			gotTokenIcons = true;
+			}, {});
 		}
-	).always(function (data) {
+	}).always(function () {
 		if (callback) {
 			callback();
 		}
-	})
+	});
 }
 
 function hasIcon(tokenId) {
