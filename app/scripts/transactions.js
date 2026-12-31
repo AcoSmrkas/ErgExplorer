@@ -858,6 +858,7 @@ const DROP_GRACE_MS = 10 * 60 * 1000;
 // The final toast closes itself after this.
 const DONE_TOAST_MS = 10000;
 const TRACK_FETCH_TIMEOUT_MS = 15000;
+const SIGMASPACE_TIMEOUT_MS = 5000;
 
 let tracking = false;
 let trackChecks = 0;
@@ -979,7 +980,8 @@ async function isListedInPool(url) {
  * block not indexed yet, or dropped). The explorers' copies come first, api-p2p's before
  * api.ergoplatform's (it indexed new blocks first on 2026-12-04): the indexed nodes' lacks the token
  * types and decompiled scripts, but they are the only ones of ours with the txs that spend genesis
- * boxes. sigmaspace, which is shutting down, is asked only when none of ours has the tx.
+ * boxes. sigmaspace is asked only when none of ours has the tx, and not for long: it has been down
+ * since 2026-12-26, and the next check of a pending tx waits for this one.
  */
 async function getConfirmedTransaction() {
 	const urls = [getTxUrl(false)];
@@ -992,17 +994,17 @@ async function getConfirmedTransaction() {
 
 	const found = await findConfirmedTransaction(urls);
 
-	if (found || networkType == 'testnet') {
+	if (found || networkType == 'testnet' || typeof SIGMASPACE_API_HOST === 'undefined' || !SIGMASPACE_API_HOST) {
 		return found;
 	}
 
-	return findConfirmedTransaction(['https://api.sigmaspace.io/api/v1/transactions/' + txId]);
+	return findConfirmedTransaction([SIGMASPACE_API_HOST + 'transactions/' + txId], SIGMASPACE_TIMEOUT_MS);
 }
 
 // The first copy of the tx, in url order, or null
-async function findConfirmedTransaction(urls) {
+async function findConfirmedTransaction(urls, timeoutMs = TRACK_FETCH_TIMEOUT_MS) {
 	const results = await Promise.allSettled(urls.map(url =>
-		fetchWithTimeout(url, TRACK_FETCH_TIMEOUT_MS, async (response) => {
+		fetchWithTimeout(url, timeoutMs, async (response) => {
 			if (!response.ok) return null;
 
 			const buffer = new TextDecoder('utf-8').decode(await response.arrayBuffer());
