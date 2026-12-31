@@ -1,5 +1,5 @@
 import { AddressState } from './state.js';
-import { ApiClient } from './api-client.js?v=63';
+import { ApiClient } from './api-client.js?v=64';
 
 /**
  * "Notify me when it confirms" for the address page's pending txs.

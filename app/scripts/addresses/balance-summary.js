@@ -1,4 +1,4 @@
-import { ApiClient } from './api-client.js?v=63';
+import { ApiClient } from './api-client.js?v=64';
 import { AddressState } from './state.js';
 import { drawRows } from './draw-rows.js?v=1';
 import { isLpTokenData } from '../common/lp-tokens.js?v=5';
