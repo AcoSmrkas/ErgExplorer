@@ -30,8 +30,9 @@ export function isLpTokenData(tokenData) {
 		|| /^Mew V2 LP\s/i.test(name);
 }
 
-// Whether to ask getLpPools about a token. One of the explorer's two servers has no names for some
-// 70 LP tokens, so a nameless token is asked about too.
-export function mayBeLpToken(tokenData) {
-	return isLpTokenData(tokenData) || !(tokenData && tokenData.name && tokenData.name.trim());
+// Whether to ask getLpPools about a token of a balance. One of the explorer's two servers has no names
+// for some 70 LP tokens, so a nameless token is asked about too, but not a single unit of one: that is
+// an NFT, and a pool contract holds hundreds.
+export function mayBeLpToken(token) {
+	return isLpTokenData(token) || (!(token.name || '').trim() && Number(token.amount) !== 1);
 }

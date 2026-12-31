@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 
 const load = import('../app/scripts/common/lp-tokens.js');
 
-const token = name => ({ tokenId: 'ab'.repeat(32), name });
+const token = (name, amount = 20162533637) => ({ tokenId: 'ab'.repeat(32), name, amount });
 
 test('knows LP tokens by their names', async () => {
 	const { isLpTokenData } = await load;
@@ -30,4 +30,10 @@ test('a token without a name may be an LP token, but is not taken for one', asyn
 	});
 	assert.equal(mayBeLpToken(token('ERG_ErgOne_LP')), true);
 	assert.equal(mayBeLpToken(token('MEOW')), false);
+});
+
+test('a single nameless unit is an NFT, not worth asking about', async () => {
+	const { mayBeLpToken } = await load;
+	assert.equal(mayBeLpToken(token(null, 1)), false);
+	assert.equal(mayBeLpToken(token('LD-NFT-4bc34e', 1)), true);
 });
