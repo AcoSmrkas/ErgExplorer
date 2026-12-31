@@ -28,29 +28,6 @@ class NftInfo {
 	}
 }
 
-function getNftsInfo(tokenIds, callback, onlyNft = true) {
-	var jqxhr = $.post(ERGEXPLORER_API_HOST + 'tokens/byId',
-		{
-			onlyNft: onlyNft,
-			ids: tokenIds
-		}, function(data) {
-			let nfts = [];
-
-			if (data.total > 0) {
-				let items = data.items;
-
-				for (let i = items.length - 1; i >= 0; i--) {
-					nfts.push(processNftData(data.items[i]));
-				}
-
-				callback(nfts, null);
-			}
-		})
-		.fail(function() {
-			callback(null, 'Failed to fetch NFTs data.');
-		});
-}
-
 // A 404 means the token isn't there; anything else means the request failed.
 function nftLoadFailMessage(xhr) {
 	return xhr && xhr.status == 404 ? null : 'Failed to fetch NFT data.';

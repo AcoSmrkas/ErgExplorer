@@ -1,7 +1,7 @@
 import { AddressState } from './state.js';
 import { TxType, TxInOut, AddressType } from './constants.js?v=12';
 import { detectContractFromErgotree, detectLithosFill, getTxType, getTxInOutType, analyzeTransfers } from './transaction-analyzer.js?v=13';
-import { PendingTracker } from './pending-tracker.js?v=13';
+import { PendingTracker } from './pending-tracker.js?v=14';
 
 function formatContractAddress(boxes, address, fallback, walletAddress) {
 	const box = boxes.find(item => item.address === address && item.ergoTree);
@@ -18,31 +18,22 @@ function formatContractAddress(boxes, address, fallback, walletAddress) {
  */
 export const TransactionFormatter = {
 	/**
-	 * Format transactions into HTML table rows
+	 * Table rows for these transactions, as drawRows takes them
 	 */
-	formatTransactions(transactionsJson, isMempool, walletAddress, networkType, startIndex = 0) {
-		if (!transactionsJson || !transactionsJson.items || transactionsJson.total === 0) {
-			return '';
-		}
-
-		let formattedResult = '';
-		for (let i = 0; i < transactionsJson.items.length; i++) {
-			const item = transactionsJson.items[i];
-			formattedResult += this.formatTransactionRow(item, startIndex + i, isMempool, walletAddress, networkType);
-		}
-		return formattedResult;
+	formatTransactions(transactions, isMempool, walletAddress, networkType) {
+		return transactions.map(item => ({
+			key: item.id,
+			html: this.formatTransactionRow(item, isMempool, walletAddress, networkType)
+		}));
 	},
 
 	/**
 	 * Format single transaction row (ported from original getFormattedTransactionsString loop)
 	 */
-	formatTransactionRow(item, index, isMempool, walletAddress, networkType) {
+	formatTransactionRow(item, isMempool, walletAddress, networkType) {
 		let html = '';
 
 		// Ensure arrays exist
-		if (!item) {
-			return '<tr><td colspan="9">Invalid transaction</td></tr>';
-		}
 		if (!Array.isArray(item.outputs)) item.outputs = [];
 		if (!Array.isArray(item.inputs)) item.inputs = [];
 
@@ -367,7 +358,7 @@ export const TransactionFormatter = {
 			}
 		}
 
-		html += '<td><span class="d-lg-none"><strong>Value: </strong></span><span id="txValue' + index + '" class="tx-value">' + valueStr + '</span></td>';
+		html += '<td><span class="d-lg-none"><strong>Value: </strong></span><span class="tx-value">' + valueStr + '</span></td>';
 
 		html += '</tr>';
 		return html;

@@ -1,5 +1,5 @@
 import { AddressState } from './state.js';
-import { ApiClient } from './api-client.js?v=62';
+import { ApiClient } from './api-client.js?v=63';
 
 /**
  * "Notify me when it confirms" for the address page's pending txs.
@@ -264,7 +264,7 @@ async function checkTrackedTxs() {
 }
 
 function settle(confirmed, dropped) {
-	confirmed.forEach(tx => AddressState.confirmedTxIds.add(tx.id));
+	confirmed.forEach(tx => AddressState.txList.setInBlock(tx));
 	confirmedTxs = confirmedTxs.concat(confirmed);
 	droppedCount += dropped.length;
 

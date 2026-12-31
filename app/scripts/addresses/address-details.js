@@ -1,5 +1,5 @@
 import { AddressState } from './state.js';
-import { ApiClient } from './api-client.js?v=62';
+import { ApiClient } from './api-client.js?v=63';
 import { detectContractFromErgotree } from './transaction-analyzer.js?v=13';
 
 // The rich list page's ranking: ergo.watch's top holders plus the two emission contracts it leaves out
@@ -15,22 +15,46 @@ const RICH_LIST_CACHE_KEY = 'richListRanking';
 const RICH_LIST_CACHE_MS = 60 * 60 * 1000;
 
 export const AddressDetails = {
+	// What the name chips show, as JSON (_draw)
+	_drawn: null,
+
 	async printAddressDetails() {
-		this._reset();
 		this._showRichListRank();
 
 		try {
 			const data = await ApiClient.getAddressInfo();
 			if (data && data.total > 0 && data.items && data.items.length > 0) {
-				this._showVerifiedOwner(data.items[0]);
+				this._draw({ owner: data.items[0] });
 				return;
 			}
 		} catch (error) {
 			console.warn('Failed to fetch address details:', error);
+			// A refresh that fails leaves the chips as they are
+			if (this._drawn) return;
 		}
 
-		this._showDetectedContractName();
-		this._showMewName();
+		const contractName = this._detectContractName();
+		// The names take a moment longer the first time
+		if (!this._drawn) this._draw({ contractName });
+
+		await loadMewNames();
+		this._draw({ contractName, names: getMewNames(AddressState.walletAddress) });
+	},
+
+	/**
+	 * Draw the name chips, unless they show this already: a refresh mostly finds nothing new, and
+	 * drawing them again would blink and close an open list of names.
+	 */
+	_draw(details) {
+		const drawn = JSON.stringify(details);
+		if (drawn === this._drawn) return;
+		this._drawn = drawn;
+
+		this._reset();
+		if (details.owner) this._showVerifiedOwner(details.owner);
+		if (details.contractName) this._showContractName(details.contractName);
+		if (details.names && details.names.length > 0) this._showMewNames(details.names);
+		this._showHolderIfNeeded();
 	},
 
 	_reset() {
@@ -40,15 +64,18 @@ export const AddressDetails = {
 		$('#verifiedOwnerHolder').attr('class', 'address-detail-chip address-detail-owner');
 		$('#verifiedOwnerHolder').hide();
 		$('#addressNameHolder').hide();
-		$('#richListHolder').hide();
-		$('#addressDetailsHolder').hide();
 	},
 
 	async _showRichListRank() {
-		const address = AddressState.walletAddress;
 		const ranking = await this._getRichListRanking();
-		const rank = ranking.indexOf(address) + 1;
-		if (rank < 1 || address !== AddressState.walletAddress) return;
+		if (ranking.length === 0) return;
+
+		const rank = ranking.indexOf(AddressState.walletAddress) + 1;
+		if (rank < 1) {
+			$('#richListHolder').hide();
+			this._showHolderIfNeeded();
+			return;
+		}
 
 		const pageOffset = Math.floor((rank - 1) / RICH_LIST_PAGE_SIZE) * RICH_LIST_PAGE_SIZE;
 		$('#richListHolder')
@@ -95,8 +122,6 @@ export const AddressDetails = {
 	},
 
 	_showVerifiedOwner(addressInfo) {
-		if (!addressInfo) return;
-
 		const ownerName = addressInfo.name || '';
 		const ownerType = addressInfo.type || '';
 		const ownerUrl = addressInfo.url || '';
@@ -141,17 +166,9 @@ export const AddressDetails = {
 			$('#addressName').text(addressType);
 			$('#addressNameHolder').show();
 		}
-
-		this._showHolderIfNeeded();
 	},
 
-	async _showMewName() {
-		const address = AddressState.walletAddress;
-		await loadMewNames();
-
-		const names = getMewNames(address);
-		if (names.length === 0 || address !== AddressState.walletAddress) return;
-
+	_showMewNames(names) {
 		// A name from the URL counts only when the address holds it: anyone can write a link
 		const searched = this._getNameFromUrl();
 		const name = names.includes(searched) ? searched : names[0];
@@ -161,7 +178,6 @@ export const AddressDetails = {
 			.appendTo($('#addressName').empty());
 		this._showOtherNames(names.filter(other => other !== name));
 		$('#addressNameHolder').show();
-		this._showHolderIfNeeded();
 	},
 
 	_getNameFromUrl() {
@@ -196,13 +212,9 @@ export const AddressDetails = {
 			.appendTo(holder);
 	},
 
-	_showDetectedContractName() {
-		const contractName = this._detectContractName();
-		if (!contractName) return;
-
+	_showContractName(contractName) {
 		$('#addressName').text(contractName);
 		$('#addressNameHolder').show();
-		this._showHolderIfNeeded();
 	},
 
 	_detectContractName() {

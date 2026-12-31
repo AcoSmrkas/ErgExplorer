@@ -1,11 +1,15 @@
-import { ApiClient } from './api-client.js?v=62';
+import { ApiClient } from './api-client.js?v=63';
 import { AddressState } from './state.js';
+import { drawRows } from './draw-rows.js?v=1';
 import { isLpTokenData } from '../common/lp-tokens.js?v=5';
 
 // After a watched tx confirms, the balance indexers can trail the lookup that saw it confirm
 // by a block or more: the balance is re-read this often, this many times, until it changes.
 const BALANCE_RECHECK_MS = 10000;
 const BALANCE_RECHECKS = 12;
+// The tokens without a price are sorted by which of them are NFTs, so that list waits this long for the
+// lookup. It takes 0.3 s; when an NFT is new it can take many more, as the API then fetches its picture.
+const NFT_INFO_WAIT_MS = 1500;
 
 /**
  * Balance summary display and token formatting
@@ -19,6 +23,12 @@ export const BalanceSummary = {
 	_staleBalanceKey: null,
 	_balanceRechecksLeft: 0,
 	_balanceRecheckTimer: null,
+	// Counts the balances shown, so that a lookup for an older one doesn't draw over a newer one
+	_shownBalances: 0,
+	// The last answers about the tokens without a price and about the LP tokens: a lookup that fails
+	// on a refresh changes nothing on the page
+	_nftInfos: [],
+	_lpPools: {},
 
 	showLoading() {
 		this._isLoading = true;
@@ -60,7 +70,8 @@ export const BalanceSummary = {
 			this._isLoading = false;
 			$('#summaryLoading').hide();
 			console.error('Failed to print address summary:', error);
-			showLoadError('No results matching your query.');
+			// A refresh that fails leaves the balance on the page
+			if ($('#summaryOk').css('display') === 'none') showLoadError('No results matching your query.');
 		}
 	},
 
@@ -92,6 +103,8 @@ export const BalanceSummary = {
 	 * Display balance information on UI
 	 */
 	async _displayBalance(data) {
+		const shownBalance = ++this._shownBalances;
+
 		// ERG balance
 		const ergBalance = formatErgValueString(data.confirmed.nanoErgs, 4, true, true);
 		const ergDollarValue = formatAssetDollarPrice(data.confirmed.nanoErgs, ERG_DECIMALS, 'ERG');
@@ -106,11 +119,16 @@ export const BalanceSummary = {
 		$('#addressSummaryMain').toggleClass('address-summary-full', !hasTokens);
 
 		if (hasTokens) {
-			AddressState.tokensArray = sortTokens(data.confirmed.tokens);
+			// By id first, for a set order between equal ones: each source lists the tokens in its own
+			AddressState.tokensArray = sortTokens(data.confirmed.tokens.sort((a, b) => a.tokenId < b.tokenId ? -1 : 1));
 
 			const lpTokens = AddressState.tokensArray.filter(token => this._isLpToken(token));
 			const financialTokens = AddressState.tokensArray.filter(token => !this._isLpToken(token) && this._isDirectFinancialToken(token));
+			// Asked for along with the LP values, whose list this one waits for
+			const nftInfosLoading = this._loadNftInfos(AddressState.tokensArray.filter(token => !financialTokens.includes(token)));
 			const lpTokenValues = await this._loadLpTokenValues(lpTokens);
+			if (shownBalance !== this._shownBalances) return;
+
 			const pricedLpTokens = lpTokens.filter(token => lpTokenValues[token.tokenId] && lpTokenValues[token.tokenId].usdValue > 0);
 			const unpricedLpTokens = lpTokens.filter(token => !lpTokenValues[token.tokenId] || lpTokenValues[token.tokenId].usdValue <= 0);
 			let otherTokens = AddressState.tokensArray.filter(token => !this._isDirectFinancialToken(token) && !this._isLpToken(token));
@@ -127,26 +145,20 @@ export const BalanceSummary = {
 			$('#tokensHolder').toggleClass('has-single-token-group', visibleTokenGroupCount === 1);
 
 			if (financialTokens.length > 0) {
-				const html = this._formatFinancialTokensHtmlString(financialTokens, ergDollarValue);
+				const rows = this._formatFinancialTokens(financialTokens, ergDollarValue);
 				$('#financialAssetsTitle').text('Financial assets (' + financialTokens.length + ')');
-				$('#financialTokens').html(html);
+				drawRows(document.getElementById('financialTokens'), rows);
 				$('#financialAssetsHolder').show();
 			} else {
 				$('#financialAssetsHolder').hide();
 				this._hideTokenValueRows();
 			}
 
-			if (otherTokens.length > 0) {
-				const html = this._formatOtherTokensHtmlString(otherTokens);
-				$('#otherTokensTitle').text('Tokens (' + otherTokens.length + ')');
-				$('#otherTokens').html(html);
-				$('#otherTokensHolder').show();
-				this._loadOtherTokensNftInfo(otherTokens);
-			} else {
-				$('#otherTokensHolder').hide();
-			}
+			$('#otherTokensHolder').toggle(otherTokens.length > 0);
+			this._showOtherTokens(otherTokens, nftInfosLoading, shownBalance);
 		} else {
 			this._hideTokenValueRows();
+			window.onGotOwnedNftInfo([]);
 		}
 
 		this._renderAddressHeader();
@@ -157,6 +169,8 @@ export const BalanceSummary = {
 	},
 
 	_renderAddressHeader() {
+		if ($('#address').attr('title') === AddressState.walletAddress) return;
+
 		const addressString = this._formatAddressDisplay(AddressState.walletAddress);
 		const compactAddressString = this._formatCompactAddressDisplay(AddressState.walletAddress);
 		$('#address')
@@ -183,12 +197,11 @@ export const BalanceSummary = {
 	},
 
 	/**
-	 * Format financial tokens (tokens with prices)
+	 * Rows of the financial tokens (tokens with prices), and the totals they add up to
 	 */
-	_formatFinancialTokensHtmlString(tokensArray, ergDollarValue) {
+	_formatFinancialTokens(tokensArray, ergDollarValue) {
 		let totalBalanceAssetsValue = 0;
 		let totalLiquidityValue = 0;
-		let html = '';
 
 		// Calculate prices and sort by USD value
 		tokensArray.forEach(token => {
@@ -208,17 +221,19 @@ export const BalanceSummary = {
 			tokensArray.sort((a, b) => (b.usdPrice || 0) - (a.usdPrice || 0));
 		}
 
-		tokensArray.forEach(token => {
+		const rows = tokensArray.map(token => {
 			const isScan = AddressState.scamList.includes(token.tokenId);
 			const priceTitle = token.lpEstimated ? ' title="Estimated LP locked value"' : '';
 			const priceStr = token.usdPrice > 0 ? '<span class="text-light"' + priceTitle + '> ' + formatDollarPriceString(token.usdPrice) + '</span>' : '';
-			const tokenStr = formatAssetNameAndValueString(
-				getAssetTitle(token, true, isScan, true),
-				formatAssetValueString(token.amount, token.decimals, 4) + priceStr,
-				token.tokenId
-			);
 
-			html += tokenStr;
+			return {
+				key: token.tokenId,
+				html: formatAssetNameAndValueString(
+					getAssetTitle(token, true, isScan, true),
+					formatAssetValueString(token.amount, token.decimals, 4) + priceStr,
+					token.tokenId
+				)
+			};
 		});
 
 		const totalPortfolioValue = ergDollarValue + totalBalanceAssetsValue + totalLiquidityValue;
@@ -247,7 +262,7 @@ export const BalanceSummary = {
 			$('#finalBalance').hide();
 		}
 
-		return html;
+		return rows;
 	},
 
 	// Only financial tokens fill these rows, so a refresh that finds none must clear them.
@@ -271,17 +286,14 @@ export const BalanceSummary = {
 		const values = {};
 		if (!lpTokens || lpTokens.length === 0) return values;
 
-		let lpPoolData = null;
 		try {
-			lpPoolData = await ApiClient.getLpPools(lpTokens.map(token => token.tokenId));
+			this._lpPools = (await ApiClient.getLpPools(lpTokens.map(token => token.tokenId))).items;
 		} catch (error) {
 			console.warn('Failed to fetch cached LP values:', error);
-			return values;
 		}
 
-		const lpPools = lpPoolData && lpPoolData.items ? lpPoolData.items : {};
 		lpTokens.forEach(token => {
-			const value = this._getCachedLpTokenValue(token, lpPools[token.tokenId]);
+			const value = this._getCachedLpTokenValue(token, this._lpPools[token.tokenId]);
 			if (value && value.usdValue > 0) {
 				values[token.tokenId] = value;
 				AddressState.lpTokenValues[token.tokenId] = value;
@@ -345,48 +357,68 @@ export const BalanceSummary = {
 	},
 
 	/**
-	 * Format non-financial tokens
+	 * The list of tokens without a price, drawn once it is known which of them are NFTs: drawn before
+	 * that, the NFTs start among the other tokens and jump to the end.
 	 */
-	_formatOtherTokensHtmlString(tokensArray, nftInfos = []) {
-		const nftInfoByTokenId = this._getNftInfoByTokenId(nftInfos);
-		const sortedTokens = this._sortOtherTokens(tokensArray, nftInfoByTokenId);
-		let html = '';
+	async _showOtherTokens(tokensArray, nftInfosLoading, shownBalance) {
+		const tokenIds = new Set(tokensArray.map(token => token.tokenId));
+		const draw = () => {
+			if (shownBalance !== this._shownBalances) return;
 
-		sortedTokens.forEach(token => {
-			const isScan = AddressState.scamList.includes(token.tokenId);
-			const tokenStr = formatAssetNameAndValueString(
-				this._formatNftTypeIcon(nftInfoByTokenId[token.tokenId]) + getAssetTitle(token, true, isScan, true),
-				formatAssetValueString(token.amount, token.decimals, 4),
-				token.tokenId
-			);
+			$('#otherTokensTitle').text('Tokens (' + tokensArray.length + ')');
+			drawRows(document.getElementById('otherTokens'), this._formatOtherTokens(tokensArray));
+		};
 
-			html += tokenStr;
-		});
+		await Promise.race([nftInfosLoading, new Promise(resolve => setTimeout(resolve, NFT_INFO_WAIT_MS))]);
+		draw();
 
-		return html;
-	},
-
-	_loadOtherTokensNftInfo(tokensArray) {
-		const nftSearchTokens = tokensArray.map(token => token.tokenId);
-
-		if (nftSearchTokens.length > 0) {
-			getNftsInfo(nftSearchTokens, (nftInfos, message) => {
-				if (nftInfos && nftInfos.length > 0) {
-					$('#otherTokens').html(this._formatOtherTokensHtmlString(tokensArray, nftInfos));
-				}
-
-				if (typeof window.onGotOwnedNftInfo === 'function') {
-					window.onGotOwnedNftInfo(nftInfos, message);
-				}
-			});
+		if (await nftInfosLoading && shownBalance === this._shownBalances) {
+			draw();
+			window.onGotOwnedNftInfo(this._nftInfos.filter(nftInfo => tokenIds.has(nftInfo.data.id)));
 		}
 	},
 
-	_getNftInfoByTokenId(nftInfos) {
-		const nftInfoByTokenId = {};
-		if (!nftInfos) return nftInfoByTokenId;
+	/**
+	 * Rows of the tokens without a price
+	 */
+	_formatOtherTokens(tokensArray) {
+		const nftInfoByTokenId = this._getNftInfoByTokenId();
 
-		nftInfos.forEach(nftInfo => {
+		return this._sortOtherTokens(tokensArray, nftInfoByTokenId).map(token => {
+			const isScan = AddressState.scamList.includes(token.tokenId);
+
+			return {
+				key: token.tokenId,
+				html: formatAssetNameAndValueString(
+					this._formatNftTypeIcon(nftInfoByTokenId[token.tokenId]) + getAssetTitle(token, true, isScan, true),
+					formatAssetValueString(token.amount, token.decimals, 4),
+					token.tokenId
+				)
+			};
+		});
+	},
+
+	/**
+	 * Look up which of these tokens are NFTs. True once _nftInfos says so, false if that failed:
+	 * _nftInfos then still has the last answer.
+	 */
+	async _loadNftInfos(tokensArray) {
+		if (tokensArray.length === 0) return true;
+
+		try {
+			const items = await ApiClient.getTokensById(tokensArray.map(token => token.tokenId));
+			this._nftInfos = items.reverse().map(processNftData);
+			return true;
+		} catch (error) {
+			console.warn(error);
+			return false;
+		}
+	},
+
+	_getNftInfoByTokenId() {
+		const nftInfoByTokenId = {};
+
+		this._nftInfos.forEach(nftInfo => {
 			if (nftInfo && nftInfo.isNft && nftInfo.data && nftInfo.data.id) {
 				nftInfoByTokenId[nftInfo.data.id] = nftInfo;
 			}

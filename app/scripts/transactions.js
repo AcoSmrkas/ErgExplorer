@@ -13,8 +13,11 @@ $(function() {
 	initSimpleMode();
 
 	socketTimer = setTimeout(initSocket, SOCKET_AFTER_MS);
-	getTokenIcons(onGotPrices);
-	getPrices(onGotPrices);
+	// Both answer on failure too: the transaction is worth showing without icons or prices
+	Promise.all([
+		new Promise(resolve => getTokenIcons(resolve)),
+		new Promise(resolve => getPrices(resolve))
+	]).then(loadTransaction);
 
 	setDocumentTitle(txId);
 });
@@ -269,9 +272,7 @@ async function getAssetInfos(ids) {
 	return assets;
 }
 
-function onGotPrices() {
-	if (!gotTokenIcons || !gotPrices) return;
-
+function loadTransaction() {
 	if (txId == 'e179f12156061c04d375f599bd8aea7ea5e704fab2d95300efb2d87460d60b83') {
 		printTransaction(JSON.parse(treasuryOriginTx), false);
 		return;
