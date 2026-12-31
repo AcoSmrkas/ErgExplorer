@@ -25,5 +25,13 @@ export function isLpTokenData(tokenData) {
 		// Lithos DEX position NFT; priced only if getLpPools knows its id
 		|| /^LD-NFT-[0-9a-f]{6}$/i.test(name)
 		// LithosDex V2 provision and CL position NFTs; same rule
-		|| /^LithosDex ?V2\b.*\b(?:provision|CL position)$/i.test(name);
+		|| /^LithosDex ?V2\b.*\b(?:provision|CL position)$/i.test(name)
+		// Mew V2 pools: "Mew V2 LP MEOW/ERG 1%"; same rule
+		|| /^Mew V2 LP\s/i.test(name);
+}
+
+// Whether to ask getLpPools about a token. One of the explorer's two servers has no names for some
+// 70 LP tokens, so a nameless token is asked about too.
+export function mayBeLpToken(tokenData) {
+	return isLpTokenData(tokenData) || !(tokenData && tokenData.name && tokenData.name.trim());
 }

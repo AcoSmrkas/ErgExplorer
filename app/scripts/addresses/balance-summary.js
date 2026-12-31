@@ -1,7 +1,7 @@
 import { ApiClient } from './api-client.js?v=64';
 import { AddressState } from './state.js';
 import { drawRows } from './draw-rows.js?v=1';
-import { isLpTokenData } from '../common/lp-tokens.js?v=5';
+import { isLpTokenData, mayBeLpToken } from '../common/lp-tokens.js?v=6';
 
 // After a watched tx confirms, the balance indexers can trail the lookup that saw it confirm
 // by a block or more: the balance is re-read this often, this many times, until it changes.
@@ -122,8 +122,9 @@ export const BalanceSummary = {
 			// By id first, for a set order between equal ones: each source lists the tokens in its own
 			AddressState.tokensArray = sortTokens(data.confirmed.tokens.sort((a, b) => a.tokenId < b.tokenId ? -1 : 1));
 
-			const lpTokens = AddressState.tokensArray.filter(token => this._isLpToken(token));
-			const financialTokens = AddressState.tokensArray.filter(token => !this._isLpToken(token) && this._isDirectFinancialToken(token));
+			// Worked out once: the LP lookup below names the nameless ones it knows
+			const lpTokens = AddressState.tokensArray.filter(token => this._isLpToken(token) || (mayBeLpToken(token) && !this._isDirectFinancialToken(token)));
+			const financialTokens = AddressState.tokensArray.filter(token => !lpTokens.includes(token) && this._isDirectFinancialToken(token));
 			// Asked for along with the LP values, whose list this one waits for
 			const nftInfosLoading = this._loadNftInfos(AddressState.tokensArray.filter(token => !financialTokens.includes(token)));
 			const lpTokenValues = await this._loadLpTokenValues(lpTokens);
@@ -131,7 +132,7 @@ export const BalanceSummary = {
 
 			const pricedLpTokens = lpTokens.filter(token => lpTokenValues[token.tokenId] && lpTokenValues[token.tokenId].usdValue > 0);
 			const unpricedLpTokens = lpTokens.filter(token => !lpTokenValues[token.tokenId] || lpTokenValues[token.tokenId].usdValue <= 0);
-			let otherTokens = AddressState.tokensArray.filter(token => !this._isDirectFinancialToken(token) && !this._isLpToken(token));
+			let otherTokens = AddressState.tokensArray.filter(token => !lpTokens.includes(token) && !this._isDirectFinancialToken(token));
 
 			pricedLpTokens.forEach(token => {
 				token.lpUsdPrice = lpTokenValues[token.tokenId].usdValue;
