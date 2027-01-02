@@ -56,8 +56,9 @@ async function download(url) {
 async function open(data, size) {
 	const {format, width, height} = await sharp(data).metadata();
 
+	// animated: a moving icon keeps moving; one with a single frame comes out the same as before
 	if (format != 'svg') {
-		return sharp(data);
+		return sharp(data, {animated: true});
 	}
 
 	return sharp(data, {density: Math.min(2400, 72 * size / Math.max(width, height))});
